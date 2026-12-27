@@ -44,7 +44,7 @@ class TourServiceScheduleTest {
 
     @BeforeEach
     void setUp() {
-        service = new TourService(tourRepository, tourMatchRepository, seasonRepository, teamRepository,
+        service = new TourService(org.mockito.Mockito.mock(PlayoffProgressionService.class), tourRepository, tourMatchRepository, seasonRepository, teamRepository,
             seasonTeamRepository, matchProtocolRepository, seasonStandingsService, siteNotificationService,
             leagueVenueRepository);
 

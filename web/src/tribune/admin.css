@@ -1,0 +1,117 @@
+/* Administrator pages keep the roles and component structure of the application. */
+.variant-4 .league-nav:has(a[href$="/api-explorer"]) { column-gap: 14px; }
+.variant-4 .league-nav:has(a[href$="/api-explorer"]) a { font-size: .865rem; }
+.variant-4 .app-shell .section-wrap :is(.admin-hub-header,.api-index-head,.api-test-head) {
+  padding: var(--space); background: var(--night); color: white; border: 0;
+  border-left: 6px solid var(--gold); border-radius: 0; --muted: #d3d8e3;
+}
+.variant-4 .section-wrap :is(.admin-hub-header,.api-index-head,.api-test-head) .section-title {
+  color: white; font: 600 1.85rem/1.2 var(--headline); text-transform: uppercase;
+}
+.variant-4 .admin-workspace .admin-navigation {
+  background: var(--night); color: white; border-radius: 0; border: 0;
+  max-height: calc(100dvh - 28px); overflow-y: auto; scrollbar-color: #727988 var(--night);
+}
+.variant-4 .admin-workspace .admin-navigation-group { padding: 14px 0; border-color: #454955; }
+.variant-4 .admin-workspace .admin-navigation-title { padding: 0 16px; color: #bfc6d7; }
+.variant-4 .admin-workspace .admin-navigation-items { gap: 0; }
+.variant-4 .admin-workspace .admin-navigation-button {
+  background: none; color: white; min-height: 42px; padding: 8px 16px;
+  font: 550 .92rem/1.25 'Golos Preview', sans-serif; border: 0; border-radius: 0;
+}
+.variant-4 .admin-workspace .admin-navigation-button:is(:hover,:focus-visible) { background: #373c49; outline-color: var(--gold); outline-offset: -2px; }
+.variant-4 .admin-workspace .admin-navigation-button.is-active { color: var(--ink); background: var(--gold); font-weight: 700; }
+.variant-4 .admin-workspace .admin-navigation-external { color: #c4cada; }
+.variant-4 .admin-workspace .admin-workspace-content { grid-template-columns: minmax(0,1fr); }
+.variant-4 .admin-workspace .admin-panel { min-width: 0; grid-template-columns: minmax(0,1fr); }
+.variant-4 .admin-workspace .admin-panel-head { padding: 0 0 16px; border-bottom: 2px solid var(--ink); }
+.variant-4 .admin-workspace .admin-panel-head .section-title { margin: 0 0 6px; }
+.variant-4 .admin-workspace .admin-panel :is(
+  .admin-step-section,.admin-surface,.admin-found-user,.admin-league-entity-form,.admin-league-doc-form,
+  .admin-league-record-picker,.admin-ranking-rule-card,.admin-ranking-fixed-card,.admin-subnav,.season-box,
+  .dashboard-context,.dashboard-group,.tour-match-preview,.tour-schedule-editor,.tour-schedule-error-dialog,
+  .tour-team-picker,.tour-match-form-footer,.competition-list-item,.cup-draw-section,.access-search,.access-section,
+  .audit-entry,.ban-summary,.representative-card,.notification-admin-history-item
+) {
+  min-width: 0; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 0; box-shadow: none;
+}
+.variant-4 .admin-workspace .admin-step-section :is(.admin-step-section,.admin-surface,.admin-league-entity-form,.admin-league-doc-form,.season-box) { background: white; }
+.variant-4 .admin-workspace .admin-panel :is(.admin-step-number,.admin-step-count,.admin-league-module-count) {
+  background: var(--gold); color: var(--ink); border: 0; border-radius: 2px;
+}
+.variant-4 .admin-workspace .admin-panel :is(.entity-mode-switch,.admin-league-modules) {
+  background: var(--bg); border: 0; border-radius: 0; gap: 4px; padding: 4px;
+}
+.variant-4 .admin-workspace .admin-panel :is(.entity-mode-button,.admin-league-module,.admin-subnav-btn,.admin-ranking-preset) {
+  background: white; border: 1px solid var(--line); border-radius: 0; color: var(--ink); box-shadow: none;
+}
+.variant-4 .admin-panel :is(.entity-mode-button,.admin-league-module) :is(strong,span,small) { color: var(--ink); }
+.variant-4 .admin-workspace .admin-panel :is(.entity-mode-button,.admin-league-module,.admin-subnav-btn,.admin-ranking-preset):hover { background: var(--accent-bg); }
+.variant-4 .admin-workspace .admin-panel :is(.entity-mode-button,.admin-league-module,.admin-subnav-btn,.admin-ranking-preset):is(.active,.is-active) {
+  color: var(--ink); background: var(--gold); border-color: var(--gold);
+}
+.variant-4 .admin-workspace .admin-panel :is(.admin-step-heading,.admin-fields-grid,.admin-form) :is(h4,label) { color: var(--ink); }
+.variant-4 .admin-workspace .admin-panel .admin-temporal-input { background: white; color-scheme: light; }
+.variant-4 .admin-workspace .admin-panel :is(.admin-list-item,.admin-record-placeholder,.dashboard-task,.tour-match-item) {
+  border-radius: 0; border: 1px solid var(--line); background: white; color: var(--ink);
+}
+.variant-4 .admin-panel .dashboard-group-head :is(p,h4,span) { color: var(--ink); }
+.variant-4 .admin-panel .dashboard-task :is(strong,small) { color: var(--ink); }
+.variant-4 .admin-panel .dashboard-task.has-tasks { background: var(--accent-bg); border-left: 4px solid var(--gold); }
+.variant-4 .admin-panel .dashboard-task:hover { background: var(--gold); }
+.variant-4 .admin-hub .admin-workspace input[type=checkbox] { accent-color: var(--ink); }
+
+.variant-4 .section-wrap .api-index-kicker { color: var(--gold); }
+.variant-4 .section-wrap :is(.api-index-controls, .api-index-group,.api-request-builder,.api-response-panel,.api-request-preview) {
+  background: white; padding: var(--space); border-radius: 0; border: 0; box-shadow: none;
+}
+.variant-4 .api-index-page .api-index-group-head { border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.variant-4 .api-index-page .api-index-group-head h3 { font: var(--title); text-transform: uppercase; }
+.variant-4 .api-index-page .api-group-nav-item { border-radius: 2px; border: 1px solid var(--rule); background: white; min-height: 44px; }
+.variant-4 .api-index-page .api-group-nav-item:hover { background: var(--gold); }
+.variant-4 .section-wrap .api-method-chip[data-method] { border-radius: 2px; color: #183976; background: #e4ebfd; border: 0; }
+.variant-4 .section-wrap .api-method-chip[data-method=POST] { color: var(--success); background: #d7f1e5; }
+.variant-4 .section-wrap .api-method-chip:is([data-method=PUT],[data-method=PATCH]) { background: var(--accent-bg); color: #6b4700; }
+.variant-4 .section-wrap .api-method-chip[data-method=DELETE] { color: var(--danger); background: #ffe3e6; }
+.variant-4 .section-wrap .api-auth-required { color: #785200; }
+.variant-4 .section-wrap .api-auth-public { color: var(--success); }
+.variant-4 .api-test-page .api-test-breadcrumb :is(a,span) { color: var(--muted); }
+.variant-4 .api-test-page .api-test-route code, .variant-4 .api-test-page .api-test-access strong { color: white; }
+.variant-4 .api-test-page :is(.api-parameter-count,.api-panel-kicker) { color: var(--brand); }
+.variant-4 .api-test-page :is(.api-resolved-url,.api-response-output) { background: var(--night); color: white; border-radius: 0; }
+.variant-4 .api-test-page .api-write-confirmation { background: var(--accent-bg); color: var(--ink); }
+.variant-4 .admin-workspace .admin-navigation .admin-navigation-button:not(.is-active):hover { color: white; }
+.variant-4 .admin-workspace .admin-panel .admin-season-section,
+.variant-4 .admin-panel .ban-summary article { background: white; border: 1px solid var(--line); border-radius: 0; color: var(--ink); }
+.variant-4 .admin-workspace .admin-panel .ban-empty strong { color: var(--success); }
+.variant-4 .admin-workspace .admin-panel .ban-summary .danger strong { color: var(--danger); }
+.variant-4 .admin-workspace .dashboard-panel .dashboard-group .dashboard-group-head p { color: var(--muted); }
+.variant-4 .admin-workspace .dashboard-panel .dashboard-task.has-tasks strong { color: var(--ink); background: var(--gold); }
+.variant-4 .admin-workspace .admin-step-number { min-width: 26px; }
+.variant-4 .admin-workspace .admin-panel input[type=date]::-webkit-calendar-picker-indicator { filter: none; }
+.variant-4 .api-test-page .api-test-breadcrumb span:last-child { color: var(--ink); }
+.variant-4 .app-shell .section-wrap.api-test-page textarea.api-body-textarea {
+  min-height: 12rem; font: .9rem/1.5 ui-monospace, monospace;
+}
+
+@media (min-width: 1025px) {
+  .variant-4 .app-shell .admin-hub .admin-hub-header,
+  .variant-4 .app-shell .admin-workspace :is(.admin-navigation, .admin-workspace-content > .card) {
+    border-radius: 14px;
+  }
+  .variant-4 .app-shell .admin-workspace { gap: 20px; }
+  .variant-4 .app-shell .admin-workspace .admin-navigation { padding: 4px 10px; }
+  .variant-4 .admin-workspace .admin-navigation-group { padding: 12px 0; }
+  .variant-4 .admin-workspace .admin-navigation-button { border-radius: 8px; padding: 11px 12px; }
+  .variant-4 .admin-workspace .admin-navigation-title { padding: 0 12px; }
+  .variant-4 .admin-workspace .admin-panel .dashboard-group {
+    border-radius: 12px; overflow: hidden; background: white;
+  }
+  .variant-4 .admin-workspace .admin-panel .dashboard-context,
+  .variant-4 .admin-workspace .admin-panel :is(.admin-step-section, .admin-surface, .admin-subnav) {
+    border-radius: 10px;
+  }
+  .variant-4 .app-shell .admin-workspace .admin-panel :is(.btn-primary, .btn-ghost, .btn-danger) {
+    border-radius: 8px; min-height: 40px; padding-inline: 16px;
+  }
+}

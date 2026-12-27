@@ -15,7 +15,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.beans.factory.annotation.Value;
+import com.footballstats.backend.security.ClientAddress;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -35,18 +35,18 @@ public class AuthController {
     private final AuthService authService;
     private final RefreshTokenService refreshTokenService;
     private final AuthCookieService authCookieService;
-    private final boolean trustForwardHeaders;
+    private final ClientAddress clientAddress;
 
     public AuthController(
         AuthService authService,
         RefreshTokenService refreshTokenService,
         AuthCookieService authCookieService,
-        @Value("${APP_TRUST_FORWARD_HEADERS:false}") boolean trustForwardHeaders
+        ClientAddress clientAddress
     ) {
         this.authService = authService;
         this.refreshTokenService = refreshTokenService;
         this.authCookieService = authCookieService;
-        this.trustForwardHeaders = trustForwardHeaders;
+        this.clientAddress = clientAddress;
     }
 
     @PostMapping("/register")
@@ -90,7 +90,7 @@ public class AuthController {
         RefreshTokenService.RefreshTokenRotation rotation = refreshTokenService.rotateToken(
             refreshToken,
             extractUserAgent(httpRequest),
-            extractClientIp(httpRequest)
+            clientAddress.resolve(httpRequest)
         );
 
         AuthResponse response = authService.buildAuthResponseForUserId(rotation.userId());
@@ -136,7 +136,7 @@ public class AuthController {
         String refreshToken = refreshTokenService.issueTokenForUserId(
             response.getUserId(),
             extractUserAgent(httpRequest),
-            extractClientIp(httpRequest)
+            clientAddress.resolve(httpRequest)
         );
 
         return ResponseEntity.status(status)
@@ -146,21 +146,6 @@ public class AuthController {
 
     private String extractUserAgent(HttpServletRequest request) {
         return request.getHeader("User-Agent");
-    }
-
-    private String extractClientIp(HttpServletRequest request) {
-        if (!trustForwardHeaders) {
-            return request.getRemoteAddr();
-        }
-
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            String candidate = forwardedFor.split(",")[0].trim();
-            if (!candidate.isEmpty() && candidate.length() <= 64 && candidate.chars().noneMatch(Character::isWhitespace)) {
-                return candidate;
-            }
-        }
-        return request.getRemoteAddr();
     }
 
     public record CompletePasswordResetRequest(

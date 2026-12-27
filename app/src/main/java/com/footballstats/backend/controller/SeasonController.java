@@ -1,5 +1,7 @@
 package com.footballstats.backend.controller;
 
+import static com.footballstats.backend.security.StaffFields.staffOnly;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.footballstats.backend.domain.Season;
 import com.footballstats.backend.domain.SeasonStatus;
 import com.footballstats.backend.domain.MatchProtocol;
@@ -17,6 +19,7 @@ import com.footballstats.backend.service.MediaAssetService;
 import com.footballstats.backend.service.CompetitionService;
 import com.footballstats.backend.service.MatchProtocolService;
 import com.footballstats.backend.service.SeasonPlayoffService;
+import com.footballstats.backend.service.PlayoffProgressionService;
 import com.footballstats.backend.service.SeasonProtocolArchiveService;
 import com.footballstats.backend.service.SeasonPlayerService;
 import com.footballstats.backend.service.SeasonPlayerStatsService;
@@ -53,6 +56,7 @@ import java.util.stream.Collectors;
 @RestController
 public class SeasonController {
 
+    private final PlayoffProgressionService playoffs;
     private final SeasonService seasonService;
     private final TourService tourService;
     private final SeasonStandingsService seasonStandingsService;
@@ -68,6 +72,7 @@ public class SeasonController {
     private final CompetitionService competitionService;
 
     public SeasonController(
+        PlayoffProgressionService playoffs,
         SeasonService seasonService,
         TourService tourService,
         SeasonStandingsService seasonStandingsService,
@@ -82,6 +87,7 @@ public class SeasonController {
         SeasonPlayoffTieMatchRepository playoffTieMatchRepository,
         CompetitionService competitionService
     ) {
+        this.playoffs = playoffs;
         this.seasonService = seasonService;
         this.tourService = tourService;
         this.seasonStandingsService = seasonStandingsService;
@@ -162,6 +168,14 @@ public class SeasonController {
             request.redCardsForSuspension(),
             currentUserId(authentication)
         )));
+    }
+
+    public record PenaltyScore(Integer homePenaltyScore, Integer awayPenaltyScore) {}
+
+    @PostMapping("/api/seasons/{seasonId}/playoff/ties/{tieId}/winner")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','REFEREE')")
+    public void submitPenalties(@PathVariable Long seasonId, @PathVariable Long tieId, @RequestBody PenaltyScore score) {
+        playoffs.penalties(seasonId, tieId, score.homePenaltyScore(), score.awayPenaltyScore());
     }
 
     @PostMapping("/api/seasons/{seasonId}/complete-regular-season")
@@ -363,7 +377,7 @@ public class SeasonController {
             referee.getId(),
             referee.getFullName(),
             referee.getCity(),
-            referee.getBirthDate(),
+            staffOnly(referee.getBirthDate()),
             mediaAssetService.loadDataUrl(MediaAssetService.OWNER_REFEREE, referee.getId(), MediaAssetService.KIND_REFEREE_PHOTO),
             referee.isActive()
         );
@@ -432,6 +446,8 @@ public class SeasonController {
                     tie.getAwaySourceResult(),
                     tie.getAggregateHomeScore(),
                     tie.getAggregateAwayScore(),
+                    tie.getHomePenaltyScore(),
+                    tie.getAwayPenaltyScore(),
                     tie.getStatus(),
                     matchIdsByTieId.getOrDefault(tie.getId(), List.of())
                 ))
@@ -460,6 +476,9 @@ public class SeasonController {
             row.getTeam().getShortName(),
             row.getTeam().getLogoDataUrl(),
             row.getMatchesPlayed(),
+            row.getWins(),
+            row.getDraws(),
+            row.getLosses(),
             row.getGoalsFor(),
             row.getGoalsAgainst(),
             row.getGoalDifference(),
@@ -539,7 +558,7 @@ public class SeasonController {
         Long id,
         String fullName,
         String city,
-        LocalDate birthDate,
+        @JsonInclude(JsonInclude.Include.NON_NULL) LocalDate birthDate,
         String photoDataUrl,
         boolean active
     ) {}
@@ -599,6 +618,8 @@ public class SeasonController {
         String awaySourceResult,
         Integer aggregateHomeScore,
         Integer aggregateAwayScore,
+        Integer homePenaltyScore,
+        Integer awayPenaltyScore,
         String status,
         List<Long> matchIds
     ) {}
@@ -639,6 +660,9 @@ public class SeasonController {
         String teamShortName,
         String teamLogoDataUrl,
         Integer matchesPlayed,
+        Integer wins,
+        Integer draws,
+        Integer losses,
         Integer goalsFor,
         Integer goalsAgainst,
         Integer goalDifference,

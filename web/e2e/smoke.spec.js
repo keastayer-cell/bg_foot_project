@@ -157,6 +157,8 @@ test('keeps guest notification read state and allows reopening it', async ({ pag
   const bell = page.getByRole('button', { name: 'Публичные объявления: новых 2' })
   await expect(bell).toBeVisible()
   await bell.click()
+  await expect(page.locator('.notification-item-main')).toHaveCount(2)
+  if (page.viewportSize().width > 1000) await expect(page.locator('.notification-pagination')).toBeHidden()
   await page.locator('.notification-item-main').first().click()
   await expect(page.getByRole('heading', { name: 'Сезон начался' })).toBeVisible()
   await page.getByRole('button', { name: 'Закрыть' }).click()
@@ -193,6 +195,50 @@ test('logs in through the real authorization form', async ({ page }) => {
     password: 'secret12',
   })
   await expect(page.getByRole('button', { name: 'Выйти' })).toBeVisible()
+})
+
+test('desktop sign-in switches modes, conceals the password and returns focus', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.metadata.mobile)
+  await mockBackend(page)
+  await page.goto('/')
+  const launch = page.getByRole('button', { name: 'Войти / Регистрация' })
+  await launch.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Email')).toBeFocused()
+  await dialog.getByLabel('Email').fill('reader@example.com')
+  await dialog.getByRole('button', { name: 'Показать пароль' }).click()
+  await expect(dialog.locator('#account-password')).toHaveAttribute('type', 'text')
+  await dialog.getByRole('tab', { name: 'Регистрация' }).click()
+  await expect(dialog.locator('#account-password')).toHaveAttribute('type', 'password')
+  await expect(dialog.getByLabel('Имя')).toBeFocused()
+  await dialog.getByRole('tab', { name: 'Вход' }).click()
+  await dialog.getByRole('button', { name: 'Забыли пароль?' }).click()
+  await expect(dialog.getByLabel('Email')).toHaveValue('reader@example.com')
+  await dialog.getByRole('button', { name: 'Вернуться ко входу' }).click()
+  await page.keyboard.press('Escape')
+  await expect(launch).toBeFocused()
+})
+
+test('desktop directory filters by initial and name and opens the club', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.metadata.mobile)
+  await mockBackend(page)
+  await page.route('**/api/teams?active_flag=1', route => route.fulfill({ json: [
+    { id: 20, name: 'Альфа' }, { id: 21, name: 'Бета' }, { id: 22, name: 'Атлетик' },
+  ] }))
+  await page.goto('/teams')
+  const entries = page.locator('.club-entry')
+  await expect(entries).toHaveCount(3)
+  await page.getByRole('button', { name: 'А', exact: true }).click()
+  await expect(entries).toHaveCount(2)
+  const search = page.getByLabel('Поиск по названию команды')
+  await search.fill('нет совпадений')
+  await expect(page.getByText('Команды не найдены')).toBeVisible()
+  await search.press('Escape')
+  await expect(entries).toHaveCount(3)
+  await search.fill('бет')
+  await expect(entries).toHaveCount(1)
+  await entries.click()
+  await expect(page).toHaveURL(/\/teams\/beta$/)
 })
 
 test('opens the admin page for SUPER_ADMIN', async ({ page }) => {
@@ -264,9 +310,12 @@ test('opens a public match after the page decomposition', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/match/101')
 
-  await expect(page.getByRole('heading', { name: 'Alpha', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Beta', exact: true })).toBeVisible()
-  await expect(page.getByText('Season 2026 · Tour 1')).toBeVisible()
+  await expect(page).toHaveURL(/\/matches\/101$/)
+  await expect(page.getByRole('heading', { name: 'Alpha — Beta', level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Alpha', exact: true })).toHaveAttribute('href', '/teams/alpha')
+  await expect(page.getByRole('link', { name: 'Beta', exact: true })).toHaveAttribute('href', '/teams/beta')
+  await expect(page.getByText('Season 2026', { exact: true })).toBeVisible()
+  await expect(page.getByText('Tour 1', { exact: true })).toBeVisible()
 })
 
 test('shows a useful empty state for transfers', async ({ page }) => {

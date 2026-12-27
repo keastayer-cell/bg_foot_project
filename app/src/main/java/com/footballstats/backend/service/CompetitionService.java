@@ -282,6 +282,41 @@ public class CompetitionService {
     }
 
     @Transactional
+    public void invalidateCupResult(Long matchId) {
+        var link = cupTieMatchRepository.findDetailedByMatchId(matchId).orElse(null);
+        if (link != null) resetCupTie(link.getTie());
+    }
+
+    private void resetCupTie(CupTie tie) {
+        if (tie.getWinnerTeam() != null) {
+            for (var next : cupTieRepository.findAllDetailedByCompetitionId(tie.getCompetition().getId())) {
+                boolean home = next.getHomeSourceTie() != null && tie.getId().equals(next.getHomeSourceTie().getId());
+                boolean away = next.getAwaySourceTie() != null && tie.getId().equals(next.getAwaySourceTie().getId());
+                if (!home && !away) continue;
+                if (!cupTieMatchRepository.findAllDetailedByTieId(next.getId()).isEmpty() || next.getWinnerTeam() != null) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Следующий матч Кубка уже назначен. Изменение результата заблокировано.");
+                }
+                if (home) next.setHomeTeam(null);
+                if (away) next.setAwayTeam(null);
+                next.setStatus("PLANNED");
+                next.setUpdatedAt(OffsetDateTime.now());
+            }
+            if ("FINAL".equals(tie.getRoundCode())) {
+                tie.getCompetition().setStatus("ACTIVE");
+                tie.getCompetition().setUpdatedAt(OffsetDateTime.now());
+            }
+        }
+        tie.setWinnerTeam(null);
+        tie.setAggregateHomeScore(null);
+        tie.setAggregateAwayScore(null);
+        tie.setHomePenaltyScore(null);
+        tie.setAwayPenaltyScore(null);
+        tie.setStatus("IN_PROGRESS");
+        tie.setUpdatedAt(OffsetDateTime.now());
+    }
+
+    @Transactional
     public void refreshCupAfterMatch(Long matchId) {
         CupTieMatch link = cupTieMatchRepository.findDetailedByMatchId(matchId).orElse(null);
         if (link == null) return;
@@ -296,6 +331,10 @@ public class CompetitionService {
             boolean originalOrder = match.getHomeTeam().getId().equals(tie.getHomeTeam().getId());
             homeTotal += originalOrder ? protocol.getHomeScore() : protocol.getAwayScore();
             awayTotal += originalOrder ? protocol.getAwayScore() : protocol.getHomeScore();
+        }
+        if (tie.getWinnerTeam() != null) {
+            if (Objects.equals(tie.getAggregateHomeScore(), homeTotal) && Objects.equals(tie.getAggregateAwayScore(), awayTotal)) return;
+            resetCupTie(tie);
         }
         tie.setAggregateHomeScore(homeTotal);
         tie.setAggregateAwayScore(awayTotal);
@@ -312,6 +351,9 @@ public class CompetitionService {
         CupTie tie = cupTieRepository.findById(tieId).filter(item -> item.getCompetition().getId().equals(competitionId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пара Кубка не найдена."));
         refreshCupAfterMatch(cupTieMatchRepository.findAllDetailedByTieId(tieId).stream().reduce((first, second) -> second).map(item -> item.getMatch().getId()).orElse(-1L));
+        if (tie.getWinnerTeam() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Победитель уже определён. Сначала откройте протокол повторно.");
+        }
         if (tie.getAggregateHomeScore() == null || !tie.getAggregateHomeScore().equals(tie.getAggregateAwayScore())) {
             throw new IllegalArgumentException("Ручной выбор победителя доступен только при равном общем счёте.");
         }

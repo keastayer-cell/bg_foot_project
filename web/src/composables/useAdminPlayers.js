@@ -1,3 +1,4 @@
+import { saveWithNamesakeCheck } from './saveWithNamesakeCheck'
 import { computed, reactive, ref, watch } from 'vue'
 
 export function useAdminPlayers({ request, clearMessages, errorMessage, successMessage }) {
@@ -89,10 +90,10 @@ export function useAdminPlayers({ request, clearMessages, errorMessage, successM
     }
 
     try {
-      await request('/api/players', {
+      if (!await saveWithNamesakeCheck(payload => request('/api/players', {
         method: 'POST',
-        body: JSON.stringify(playerPayload()),
-      })
+        body: JSON.stringify(payload),
+      }), playerPayload())) return
       await loadPlayerRegistry()
       resetPlayerForm()
       successMessage.value = 'Игрок создан.'
@@ -109,10 +110,10 @@ export function useAdminPlayers({ request, clearMessages, errorMessage, successM
     }
 
     try {
-      await request(`/api/players/${editingPlayerId.value}`, {
+      if (!await saveWithNamesakeCheck(payload => request(`/api/players/${editingPlayerId.value}`, {
         method: 'PUT',
-        body: JSON.stringify(playerPayload()),
-      })
+        body: JSON.stringify(payload),
+      }), playerPayload())) return
       await loadPlayerRegistry()
       cancelEditPlayer()
       successMessage.value = 'Игрок обновлен.'

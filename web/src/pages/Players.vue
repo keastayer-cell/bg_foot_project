@@ -35,14 +35,14 @@
     </div>
 
     <div class="catalog-surface" v-if="!loading && !errorText && players.length">
-      <div class="players-table-head"><span>№</span><span>Игрок</span><span>Дата рождения · возраст</span><span /></div>
+      <div class="players-table-head"><span>№</span><span>Игрок</span><span>Команда</span><span /></div>
       <div class="players-list">
         <article class="players-row" v-for="(player, index) in players" :key="player.id">
           <span class="players-number">{{ String(pageNum * pageSize + index + 1).padStart(2, '0') }}</span>
           <button class="players-name-btn" type="button" @click="openPlayerPage(player)">
             <span>{{ player.name }}</span><span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
           </button>
-          <span class="players-birth-meta">{{ player.birthDate ? formatBirthDateWithAge(player.birthDate) : '—' }}</span>
+          <span class="players-birth-meta">{{ player.currentTeamName || '—' }}</span>
           <span class="catalog-row-link" aria-hidden="true">↗</span>
         </article>
       </div>
@@ -89,8 +89,8 @@
             <span v-if="playerDetails?.isGoalkeeper" class="profile-position">Вратарь</span>
             <dl v-if="playerDetails" class="profile-facts">
               <div><dt>Команда</dt><dd>{{ playerDetails.currentTeamName || 'Без команды' }}</dd></div>
-              <div><dt>Дата рождения</dt><dd>{{ playerDetails.birthDate ? formatBirthDateWithAge(playerDetails.birthDate) : 'Не указана' }}</dd></div>
-              <div><dt>Город</dt><dd>{{ playerDetails.residence || 'Не указан' }}</dd></div>
+              <div v-if="playerDetails.birthDate"><dt>Дата рождения</dt><dd>{{ playerDetails.birthDate ? formatBirthDateWithAge(playerDetails.birthDate) : 'Не указана' }}</dd></div>
+              <div v-if="playerDetails.residence"><dt>Город</dt><dd>{{ playerDetails.residence || 'Не указан' }}</dd></div>
             </dl>
           </div>
         </div>
@@ -222,7 +222,7 @@ async function loadPlayers(nameQuery = '', requestedPage = 0) {
     players.value = content.map((item) => ({
       id: item.id,
       name: item.fullName,
-      birthDate: item.birthDate || '',
+      currentTeamName: item.currentTeamName,
       isGoalkeeper: Boolean(item.isGoalkeeper),
     }))
     pageNum.value = Number.isInteger(payload?.number) ? payload.number : requestedPage

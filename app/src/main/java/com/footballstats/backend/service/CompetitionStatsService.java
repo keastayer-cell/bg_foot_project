@@ -26,8 +26,10 @@ public class CompetitionStatsService {
             if (event.getTeam() != null) row.teams.add(event.getTeam().getShortName() == null || event.getTeam().getShortName().isBlank() ? event.getTeam().getName() : event.getTeam().getShortName());
             switch (event.getEventType()) {
                 case GOAL, PENALTY_GOAL -> row.goals++;
-                case YELLOW_CARD -> row.yellow++;
-                case RED_CARD, SECOND_YELLOW_RED -> row.red++;
+                case YELLOW_CARD, RED_CARD, SECOND_YELLOW_RED -> {
+                    row.yellow += event.getEventType().cautions();
+                    row.red += event.getEventType().dismissals();
+                }
                 default -> { }
             }
         }

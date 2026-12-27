@@ -149,13 +149,14 @@ public class PlayerController {
         String residence,
         PlayerPosition position,
         boolean isGoalkeeper,
-        String photoDataUrl
+        String photoDataUrl,
+        boolean confirmNamesake
     ) {
         PlayerUpsert toCommand() {
             PlayerPosition resolvedPosition = position != null
                 ? position
                 : (isGoalkeeper ? PlayerPosition.GOALKEEPER : null);
-            return new PlayerUpsert(fullName, birthDate, residence, resolvedPosition, photoDataUrl);
+            return new PlayerUpsert(fullName, birthDate, residence, resolvedPosition, photoDataUrl, confirmNamesake);
         }
     }
 }

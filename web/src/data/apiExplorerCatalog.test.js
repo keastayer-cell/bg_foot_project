@@ -3,7 +3,8 @@ import { allEndpoints, endpointGroups, findEndpointByKey } from './apiExplorerCa
 
 describe('apiExplorerCatalog', () => {
   it('covers every backend controller mapping', () => {
-    expect(allEndpoints).toHaveLength(101)
+    expect(allEndpoints).toHaveLength(102)
+    expect(findEndpointByKey('playoff-penalties').path).toBe('/api/seasons/{seasonId}/playoff/ties/{tieId}/winner')
   })
 
   it('exposes competition selection in championship requests', () => {

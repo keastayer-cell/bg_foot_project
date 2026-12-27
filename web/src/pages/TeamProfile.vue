@@ -18,7 +18,8 @@
     <template v-else-if="teamProfile">
       <article class="catalog-header team-profile-hero">
         <div class="team-profile-hero-main">
-          <div class="team-profile-logo-shell" :class="{ 'is-empty': !teamProfile.logoDataUrl }">
+          <component v-if="clubMark" :is="clubMark" :id="teamProfile.id" :name="teamProfile.name" :logo="teamProfile.logoDataUrl" />
+          <div v-else class="team-profile-logo-shell" :class="{ 'is-empty': !teamProfile.logoDataUrl }">
             <img
               v-if="teamProfile.logoDataUrl"
               :src="teamProfile.logoDataUrl"
@@ -164,13 +165,11 @@
           <div v-if="seasonRoster.length" class="team-profile-modal-list">
             <div class="team-profile-season-roster-headline muted">
               <span>ФИО</span>
-              <span>Дата рождения</span>
-              <span>Город</span>
+              <span>Амплуа</span>
             </div>
             <article v-for="player in seasonRoster" :key="player.id" class="team-profile-season-roster-row">
               <strong>{{ player.fullName }}</strong>
-              <span class="muted">{{ formatBirthDate(player.birthDate) }}</span>
-              <span class="muted">{{ player.residence || '—' }}</span>
+              <span class="muted">{{ player.goalkeeper ? 'Вратарь' : 'Полевой игрок' }}</span>
             </article>
           </div>
           <p v-else class="muted-text">Состав пока недоступен.</p>
@@ -182,13 +181,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { inject, computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuth } from '../store/auth'
 import { createCatalogApi } from '../api/catalog'
 import { matchPageLocation, publicSlug } from '../utils/publicUrls'
 import FavoriteButton from '../components/FavoriteButton.vue'
 
+const clubMark = inject('clubMark', null)
 const PAGE_SIZE = 5
 
 const route = useRoute()
@@ -365,17 +365,6 @@ function initials(value) {
   const parts = String(value || '').trim().split(/\s+/).filter(Boolean)
   if (!parts.length) return 'FC'
   return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-}
-
-function formatBirthDate(value) {
-  if (!value) return '-'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '-'
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  }).format(date)
 }
 
 function formatHistoryDate(value) {

@@ -47,7 +47,7 @@ body::after {
 	z-index: -1;
 	pointer-events: none;
 	background:
-		radial-gradient(70% 70% at 50% 12%, rgba(65, 95, 225, 0.24), rgba(10, 14, 32, 0) 70%),
+		radial-gradient(70% 70% at 50% 12%, rgba(65, 95, 225, 0.08), rgba(10, 14, 32, 0) 70%),
 		linear-gradient(180deg, rgba(9, 13, 32, 0.18), rgba(8, 11, 25, 0.36));
 }
 
@@ -1504,6 +1504,7 @@ select {
 }
 
 select {
+	--select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239feec0' d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");
 	appearance: none;
 	-webkit-appearance: none;
 	-moz-appearance: none;
@@ -1515,7 +1516,7 @@ select {
 	background-image:
 		linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)),
 		linear-gradient(180deg, rgba(10, 16, 37, 0), rgba(10, 16, 37, 0)),
-		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239feec0' d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");
+		var(--select-chevron);
 	background-repeat: no-repeat, no-repeat, no-repeat;
 	background-size: auto, auto, 18px;
 	background-position: center, center, right 14px center;
@@ -1529,6 +1530,19 @@ select {
 select:hover {
 	border-color: rgba(97, 232, 162, 0.55);
 	background: var(--field-bg-hover);
+}
+
+.home-page select {
+	background-color: #18213a;
+	background-image: var(--select-chevron);
+	background-repeat: no-repeat;
+	background-size: 18px;
+	background-position: right 14px center;
+	box-shadow: none;
+}
+
+.home-page select:hover {
+	background-color: #1e2946;
 }
 
 select:focus-visible {

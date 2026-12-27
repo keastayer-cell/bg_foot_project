@@ -71,6 +71,17 @@ public class SeasonPlayoffTie {
     @JoinColumn(name = "winner_team_id")
     private Team winnerTeam;
 
+    @Column(name = "home_penalty_score")
+    private Integer homePenaltyScore;
+
+    @Column(name = "away_penalty_score")
+    private Integer awayPenaltyScore;
+
+    public Integer getHomePenaltyScore() { return homePenaltyScore; }
+    public void setHomePenaltyScore(Integer score) { homePenaltyScore = score; }
+    public Integer getAwayPenaltyScore() { return awayPenaltyScore; }
+    public void setAwayPenaltyScore(Integer score) { awayPenaltyScore = score; }
+
     @Column(name = "aggregate_home_score")
     private Integer aggregateHomeScore;
 

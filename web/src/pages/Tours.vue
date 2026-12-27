@@ -394,6 +394,10 @@ onMounted(async () => {
   margin: 0 auto;
 }
 
+.home-page .competition-context-picker label > span {
+  color: var(--muted);
+}
+
 .home-hero {
   display: grid;
   gap: 18px;
@@ -573,6 +577,10 @@ onMounted(async () => {
   gap: 10px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.standings-toolbar-actions .btn-ghost:not(.is-active, :hover, :active) {
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .view-switcher {

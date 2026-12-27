@@ -64,6 +64,20 @@ class DisciplineNotificationServiceTest {
     }
 
     @Test
+    void secondCautionInOneMatchSendsOnlyOneDismissalNotice() {
+        Fixture fixture = fixture();
+        when(standingsConfigRepository.findBySeason_Id(1L)).thenReturn(Optional.of(config(2, 1, 2)));
+        when(matchRepository.findAllActiveDetailedBySeasonId(1L)).thenReturn(List.of(fixture.currentMatch));
+        when(eventRepository.findAllDetailedBySeasonId(1L)).thenReturn(List.of(
+            event(fixture.currentMatch, fixture.player, fixture.team, MatchEventType.YELLOW_CARD),
+            event(fixture.currentMatch, fixture.player, fixture.team, MatchEventType.SECOND_YELLOW_RED)
+        ));
+        service.notifySuspensionsCausedBy(fixture.currentMatch, 99L);
+        verify(notificationService).notifyPlayerSuspended(fixture.currentMatch, fixture.player, fixture.team, "RED", 2, 99L);
+        org.mockito.Mockito.verifyNoMoreInteractions(notificationService);
+    }
+
+    @Test
     void redCardNotifiesEvenWithoutYellowThreshold() {
         Fixture fixture = fixture();
         when(standingsConfigRepository.findBySeason_Id(1L)).thenReturn(Optional.of(config(0, 1, 2)));

@@ -1,0 +1,162 @@
+@media (min-width: 1001px) {
+  .variant-4 .cup-region { padding: 0; }
+  .variant-4 .tribune-cup {
+    --link-width: clamp(28px, 4vw, 58px);
+    --round-width: 170px;
+    --crest: 33px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    color: var(--ink);
+
+    & .cup-banner {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      padding: 24px 32px;
+      background: var(--night);
+      color: white;
+      border-radius: 12px;
+    }
+    & .cup-banner svg { width: 54px; flex: none; color: var(--gold); }
+    & .cup-kind {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--gold);
+      font-size: .87rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    & .cup-kind span {
+      padding-left: 12px;
+      border-left: 1px solid #697181;
+      color: #dde1eb;
+      text-transform: none;
+      font-weight: 500;
+      line-height: 1;
+    }
+    & .cup-banner h2 { margin: 3px 0 0; font: var(--display); text-transform: uppercase; overflow-wrap: anywhere; }
+    & .cup-banner p { margin: 0 0 0 auto; color: #dde1eb; font-size: .95rem; text-align: right; }
+    & .playoff-bracket-wrap { padding: 8px 0; }
+    & .playoff-stage-shell {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+      align-items: center;
+      min-width: 0;
+      gap: var(--link-width);
+    }
+    & .playoff-stage-side, & .playoff-side-column, & .playoff-side-cards,
+    & .playoff-stage-center, & .playoff-center-stack, & .playoff-center-card-wrap {
+      height: auto;
+      width: auto;
+      gap: 18px;
+      min-width: 0;
+    }
+    & .playoff-stage-side { align-self: stretch; grid-auto-columns: minmax(0, 1fr); gap: var(--link-width); }
+    & .playoff-round-head { display: none; }
+    & .playoff-side-column { grid-template-rows: auto; }
+    & .playoff-center-stack { display: grid; grid-template-columns: minmax(0,1fr); }
+    & .playoff-center-card-wrap { position: static; grid-template: auto / minmax(0,1fr); }
+    & .playoff-center-card-wrap.is-final .playoff-card-anchor { transform: none; }
+    & .playoff-connectors path { stroke: #9da6b6; stroke-width: 2; }
+    &.cup-compact .playoff-stage-shell { grid-template-columns: minmax(0, 440px); }
+    &.cup-compact .playoff-stage-side { display: none; }
+    &.cup-wide {
+      --link-width: clamp(16px, 1.7vw, 24px);
+      --crest: 26px;
+    }
+    &.cup-wide .playoff-stage-shell {
+      display: flex;
+      min-width: calc(2 * var(--cup-rounds) * (var(--round-width) + var(--link-width)) + var(--round-width) + 16px);
+    }
+    &.cup-wide .playoff-stage-side {
+      flex: var(--cup-rounds) 0 calc(var(--cup-rounds) * (var(--round-width) + var(--link-width)) - var(--link-width));
+    }
+    &.cup-wide .playoff-stage-center { flex: 1 0 calc(var(--round-width) + 16px); }
+    &.cup-wide .cup-tie { --pad: 14px; font-size: .93rem; }
+    &.cup-wide .cup-tie h3 { font-size: 1.13rem; }
+    &.cup-wide .cup-team { gap: 8px; }
+    &.cup-wide .cup-pending { font-size: .87rem; }
+    &.cup-wide .cup-game { flex-wrap: wrap; gap: 4px; font-size: .77rem; }
+
+    & .playoff-card-anchor { min-width: 0; }
+    & .cup-tie {
+      --pad: 22px;
+      display: block;
+      border-radius: 10px;
+      background: white;
+      font-size: 1.06rem;
+      color: var(--ink);
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgb(21 23 30 / 9%);
+    }
+    & .cup-tie h3 {
+      overflow-wrap: anywhere;
+      background: var(--night);
+      color: white;
+      padding: 15px var(--pad);
+      font: 600 1.38rem/1.2 var(--headline);
+      text-transform: uppercase;
+      margin: 0;
+    }
+    & .cup-team {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      margin: 0 var(--pad);
+      min-height: 68px;
+      padding: 12px 0;
+      font-weight: 600;
+      line-height: 1.28;
+      overflow-wrap: anywhere;
+    }
+    & .cup-team + .cup-team { border-top: 1px solid var(--line); }
+    & .cup-team.cup-pending { color: var(--muted); font-weight: 450; }
+    & .cup-unknown { width: var(--crest); flex: none; opacity: .8; }
+    & .cup-team b { margin-left: auto; font: 600 1.5rem/1.1 var(--headline); white-space: nowrap; }
+    & .cup-team b small { font-size: .85rem; }
+    & .cup-team.cup-winner { font-weight: 750; }
+    & .cup-winner b { background: var(--gold); color: var(--ink); padding: 3px 7px; border-radius: 3px; }
+    & .cup-note { padding: 0 var(--pad) 12px; font-size: .8rem; }
+    & .cup-tie footer {
+      border-top: 1px solid var(--line);
+      padding: 0 var(--pad);
+      font-size: .85rem;
+      color: var(--muted);
+    }
+    & .cup-tie footer > * { min-height: 46px; padding: 9px 0; display: flex; gap: 8px; align-items: center; }
+    & .cup-game { color: var(--ink); font-weight: 550; }
+    & .cup-game + .cup-game { border-top: 1px solid var(--line); }
+    & .cup-game svg {
+      width: 19px;
+      flex: none;
+      margin-left: auto;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      fill: none;
+    }
+    & .cup-final {
+      background: var(--night);
+      color: white;
+      --muted: #c5cad7;
+      --line: #414652;
+    }
+    & .cup-final h3 { background: var(--gold); color: var(--ink); }
+    & .cup-final .cup-game { color: white; }
+    & a.cup-tie:is(:hover,:focus-visible) { box-shadow: 0 0 0 3px var(--gold); }
+    & a.cup-tie:is(:hover,:focus-visible) .cup-game time,
+    & a.cup-game:is(:hover,:focus-visible) time { text-decoration: underline; text-underline-offset: 4px; }
+    & .cup-public-stats, & > .empty-text { background: white; padding: 22px 26px; border-radius: 10px; margin: 0; border: none; }
+    & .cup-public-stats.no-stats { display: flex; align-items: center; gap: 28px; }
+    & .cup-public-stats h3 { margin: 0; font: 600 1.4rem/1.2 var(--headline); text-transform: uppercase; }
+    & .cup-public-stats .empty-text { margin: 0; padding: 0; }
+    & .empty-text { font-size: .94rem; color: var(--muted); }
+    & .table-wrap { margin-top: 18px; border: 0; }
+    & .cup-public-stats table { color: var(--ink); font-size: .96rem; }
+    & .cup-public-stats :is(td,th) { padding: 12px; background: white; }
+    & .cup-public-stats th { color: var(--muted); font-size: .85rem; border-bottom: 2px solid var(--ink); }
+    & .cup-public-stats :is(td,th):nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+    & .cup-public-stats td:nth-child(3) { background: var(--accent-bg); font-weight: 700; }
+  }
+}

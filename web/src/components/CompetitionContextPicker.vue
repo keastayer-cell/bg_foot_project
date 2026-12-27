@@ -12,7 +12,7 @@
       <select :value="competitionId" :disabled="disabled || !competitions.length" @change="$emit('update:competitionId', $event.target.value)">
         <option v-if="!competitions.length" value="">— турниры не найдены —</option>
         <option v-for="competition in competitions" :key="competition.id" :value="String(competition.id)">
-          {{ competition.type === 'CUP' ? 'Кубок' : 'Чемпионат' }} · {{ competition.name }}
+          {{ competitionLabel(competition) }}
         </option>
       </select>
     </label>
@@ -20,6 +20,14 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
+
+const desktop = inject('tribuneDesktop', false)
+function competitionLabel(competition) {
+  const type = competition.type === 'CUP' ? 'Кубок' : 'Чемпионат'
+  return desktop.value && type === competition.name ? type : [type, competition.name].join(' · ')
+}
+
 defineProps({
   seasons: { type: Array, default: () => [] },
   competitions: { type: Array, default: () => [] },

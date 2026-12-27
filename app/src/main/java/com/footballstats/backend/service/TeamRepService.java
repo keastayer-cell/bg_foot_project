@@ -118,7 +118,7 @@ public class TeamRepService {
         TeamScopeContext context = requireRosterScope(userId);
 
         String normalizedName = normalizeRequired(request.fullName(), "ФИО игрока обязательно.");
-        if (playerRepository.existsByFullNameIgnoreCase(normalizedName)) {
+        if (!request.confirmNamesake() && playerRepository.existsByFullNameIgnoreCase(normalizedName)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок с таким именем уже существует.");
         }
 
@@ -167,7 +167,7 @@ public class TeamRepService {
         }
 
         String normalizedName = normalizeRequired(request.fullName(), "ФИО игрока обязательно.");
-        if (!player.getFullName().equalsIgnoreCase(normalizedName) && playerRepository.existsByFullNameIgnoreCase(normalizedName)) {
+        if (!player.getFullName().equalsIgnoreCase(normalizedName) && !request.confirmNamesake() && playerRepository.existsByFullNameIgnoreCase(normalizedName)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок с таким именем уже существует.");
         }
 
@@ -457,6 +457,7 @@ public class TeamRepService {
         LocalDate birthDate,
         String residence,
         boolean isGoalkeeper,
-        String photoDataUrl
+        String photoDataUrl,
+        boolean confirmNamesake
     ) {}
 }

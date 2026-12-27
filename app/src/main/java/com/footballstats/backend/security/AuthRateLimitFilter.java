@@ -21,7 +21,10 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper objectMapper;
     private final ConcurrentHashMap<String, CounterWindow> counters = new ConcurrentHashMap<>();
 
-    public AuthRateLimitFilter(ObjectMapper objectMapper) {
+    private final ClientAddress clientAddress;
+
+    public AuthRateLimitFilter(ObjectMapper objectMapper, ClientAddress clientAddress) {
+        this.clientAddress = clientAddress;
         this.objectMapper = objectMapper;
     }
 
@@ -39,7 +42,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        String clientIp = normalizeClientIp(request);
+        String clientIp = clientAddress.resolve(request);
         String key = rule.keyPrefix() + ':' + clientIp;
         Instant now = Instant.now();
         CounterWindow window = counters.compute(key, (ignored, current) -> advanceWindow(current, now, rule.window(), rule.limit()));
@@ -92,11 +95,6 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return;
         }
         counters.entrySet().removeIf(entry -> now.isAfter(entry.getValue().startedAt().plus(ttl).plus(ttl)));
-    }
-
-    private String normalizeClientIp(HttpServletRequest request) {
-        String remoteAddr = String.valueOf(request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr()).trim();
-        return remoteAddr.isEmpty() ? "unknown" : remoteAddr;
     }
 
     private record RateLimitRule(String keyPrefix, int limit, Duration window) {

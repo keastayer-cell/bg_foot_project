@@ -1,5 +1,5 @@
 export const routes = [
-  { path: '/', name: 'tours', component: () => import('../pages/Tours.vue') },
+  { path: '/', name: 'tours', component: () => import('../tribune/ToursPage.vue') },
   { path: '/discipline', name: 'discipline', component: () => import('../pages/Discipline.vue') },
   { path: '/league', name: 'league', component: () => import('../pages/LeagueOverview.vue') },
   { path: '/hall-of-fame', name: 'hall-of-fame', component: () => import('../pages/HallOfFame.vue') },
@@ -52,7 +52,7 @@ export const routes = [
     component: () => import('../pages/ApiExplorerTest.vue'),
     meta: { requiresAuth: true, requiresSuperAdmin: true },
   },
-  { path: '/matches/:id', name: 'match', component: () => import('../pages/Match.vue') },
+  { path: '/matches/:id', name: 'match', component: () => import('../tribune/MatchPage.vue') },
   {
     path: '/match/:id',
     redirect: (to) => ({

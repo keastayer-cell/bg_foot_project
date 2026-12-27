@@ -150,8 +150,8 @@ public class DisciplineNotificationService {
             CardTotals totals = result.computeIfAbsent(
                 event.getPlayer().getId(), ignored -> new CardTotals(event.getPlayer(), event.getTeam())
             );
-            if (event.getEventType() == MatchEventType.YELLOW_CARD) totals.yellow += 1;
-            else totals.red += 1;
+            totals.yellow += event.getEventType().cautions();
+            totals.red += event.getEventType().dismissals();
         }
         return result;
     }

@@ -1,5 +1,7 @@
 package com.footballstats.backend.controller;
 
+import static com.footballstats.backend.security.StaffFields.staffOnly;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.footballstats.backend.domain.MatchEvent;
 import com.footballstats.backend.domain.MatchProtocol;
 import com.footballstats.backend.domain.MatchProtocolStatus;
@@ -175,7 +177,7 @@ public class MatchController {
             referee.getId(),
             referee.getFullName(),
             referee.getCity(),
-            referee.getBirthDate(),
+            staffOnly(referee.getBirthDate()),
             referee.isActive()
         );
     }
@@ -290,7 +292,7 @@ public class MatchController {
         Long id,
         String fullName,
         String city,
-        java.time.LocalDate birthDate,
+        @JsonInclude(JsonInclude.Include.NON_NULL) java.time.LocalDate birthDate,
         boolean active
     ) {}
 

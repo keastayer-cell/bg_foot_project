@@ -1,52 +1,17 @@
 <template>
   <div class="app-shell">
-    <header class="topbar">
-      <router-link class="brand-wrap brand-link" to="/" aria-label="На главную">
-        <div class="brand-row">
-          <div class="brand-emblem" aria-hidden="true">
-            <img
-              class="brand-emblem-img"
-              :src="bogorodskCoat"
-              alt="Герб Богородска"
-            />
-          </div>
-          <div>
-            <div class="brand">Футбол Богородск</div>
-            <div class="brand-sub">Богородск, Нижегородская область</div>
-          </div>
-        </div>
-      </router-link>
-      <div class="topbar-right">
-        <nav class="topnav">
-          <div class="topnav-primary">
-            <router-link :to="{ path: '/league' }">О лиге</router-link>
-            <router-link :to="{ path: '/hall-of-fame' }">Зал славы</router-link>
-            <router-link :to="{ path: '/' }">Туры</router-link>
-            <router-link :to="{ path: '/transfers' }">Трансферы</router-link>
-            <router-link :to="{ path: '/players' }">Игроки</router-link>
-            <router-link :to="{ path: '/teams' }">Команды</router-link>
-          </div>
-          <div v-if="canSeeAdmin() || canSeeApiExplorer()" class="topnav-tools">
-            <router-link v-if="canSeeAdmin()" to="/admin">Админ-панель</router-link>
-            <router-link v-if="canSeeApiExplorer()" to="/api-explorer">API Explorer</router-link>
-          </div>
-        </nav>
+    <LeagueHeader
+      :open-login="() => openAuthModal('login')"
+      :open-profile="openProfile"
+      :logout="handleLogout"
+      :user="user"
+      :authenticated="isAuthenticated"
+      :team-label="isTeamRep ? teamRepLabel : ''"
+      :show-admin="canSeeAdmin()"
+      :show-api="canSeeApiExplorer()"
+    />
 
-        <div class="auth-strip">
-          <NotificationBell />
-          <template v-if="isAuthenticated && user">
-            <button class="btn-ghost auth-profile-btn" type="button" @click="openProfile">
-              <span>{{ user.name }}</span>
-              <small v-if="isTeamRep">{{ teamRepLabel }}</small>
-            </button>
-            <button class="btn-ghost" type="button" @click="handleLogout">Выйти</button>
-          </template>
-          <button v-else class="btn-ghost" type="button" @click="openAuthModal('login')">Войти / Регистрация</button>
-        </div>
-      </div>
-    </header>
-
-    <main class="content-wrap">
+    <main id="league-content" tabindex="-1" class="content-wrap">
       <router-view />
     </main>
 
@@ -65,13 +30,20 @@
     </footer>
 
     <div v-if="authModalOpen" class="modal-backdrop" @click.self="closeAuthModal">
-      <article class="card auth-modal auth-dialog">
+      <article ref="authDialogElement" class="card auth-modal auth-dialog" role="dialog" aria-modal="true" :aria-label="authMode === 'forgot' ? 'Восстановление доступа' : 'Авторизация'" @keydown="handleDialogKeys">
         <div class="toolbar auth-modal-head">
-          <div class="auth-modal-title-block">
+          <div v-if="desktop" class="auth-brand">
+            <img :src="emblem" alt="" width="34" height="34" />
+            Футбол Богородск
+          </div>
+          <div v-else class="auth-modal-title-block">
             <span class="auth-modal-kicker">Личный кабинет</span>
             <h3 class="section-title">{{ authMode === 'forgot' ? 'Восстановление доступа' : 'Авторизация' }}</h3>
           </div>
-          <button class="btn-ghost auth-modal-close" type="button" @click="closeAuthModal">Закрыть</button>
+          <button class="btn-ghost auth-modal-close" type="button" aria-label="Закрыть" @click="closeAuthModal">
+            <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+            <template v-else>Закрыть</template>
+          </button>
         </div>
 
         <div v-if="authMode !== 'forgot'" class="auth-tabs-shell">
@@ -110,15 +82,16 @@
             <input v-model.trim="authForm.name" type="text" minlength="2" maxlength="120" autocomplete="name" required />
           </label>
 
-          <label class="auth-field">
-            <span class="auth-field-label">Пароль</span>
+          <div class="auth-field auth-password-field">
+            <label for="account-password" class="auth-field-label">Пароль</label>
             <div class="password-input-wrap">
               <input
+                id="account-password"
                 v-model="authForm.password"
                 :type="showPassword ? 'text' : 'password'"
                 minlength="6"
                 maxlength="120"
-                autocomplete="current-password"
+                :autocomplete="authMode === 'register' ? 'new-password' : 'current-password'"
                 required
               />
               <button
@@ -127,13 +100,20 @@
                 :aria-label="showPassword ? 'Скрыть пароль' : 'Показать пароль'"
                 @click="showPassword = !showPassword"
               >
-                {{ showPassword ? '🙈' : '👁' }}
+                <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <path v-if="showPassword" d="M3 3l18 18"/>
+                </svg>
+                <template v-else>{{ showPassword ? '🙈' : '👁' }}</template>
               </button>
             </div>
-          </label>
+            <button v-if="desktop && authMode === 'login'" type="button" class="auth-forgot-link"
+              @click="openForgotPassword">Забыли пароль?</button>
+          </div>
 
           <button
-            v-if="authMode === 'login'"
+            v-if="!desktop && authMode === 'login'"
             class="auth-forgot-link"
             type="button"
             @click="openForgotPassword"
@@ -145,7 +125,7 @@
           <p class="success-text" v-if="authOk">{{ authOk }}</p>
 
           <div class="actions-row auth-actions-row">
-            <p class="auth-actions-note">
+            <p v-if="!desktop || authMode === 'register'" class="auth-actions-note">
               {{ authMode === 'register' ? 'После регистрации вход выполнится автоматически.' : 'Данные сохраняются в защищенной сессии.' }}
             </p>
             <button class="btn-primary auth-submit-btn" type="submit" :disabled="authSubmitting">
@@ -155,6 +135,7 @@
         </form>
 
         <form v-else class="auth-form" @submit.prevent="submitForgotPassword">
+          <h2 v-if="desktop" class="auth-recovery-title">Восстановление доступа</h2>
           <p class="auth-forgot-description">
             Укажите email аккаунта. Если он зарегистрирован, мы отправим ссылку для создания нового пароля.
           </p>
@@ -223,19 +204,43 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ConfirmDialog from './components/ConfirmDialog.vue'
-import NotificationBell from './components/NotificationBell.vue'
+import emblem from './assets/league-emblem.png'
+import LeagueHeader from './tribune/LeagueHeader.vue'
 import { useAuth } from './store/auth'
 import { requestPasswordReset } from './api/auth'
-import bogorodskCoat from './assets/Screenshot at Apr 28 20-18-16.png'
+
+const desktop = inject('tribuneDesktop', false)
+const authDialogElement = ref(null)
+let dialogReturnFocus = null
 
 const { user, isAuthenticated, register, login, logout, changePassword, ensureSession, hasRole } = useAuth()
 const router = useRouter()
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8080'
 
 const authModalOpen = ref(false)
+
+watch(authModalOpen, async (open) => {
+  if (open) {
+    dialogReturnFocus = document.activeElement
+    await nextTick()
+    authDialogElement.value?.querySelector(desktop.value ? 'input:not([disabled])' : 'input:not([disabled]), button:not([disabled])')?.focus()
+  } else {
+    dialogReturnFocus?.focus()
+  }
+})
+
+function handleDialogKeys(event) {
+  if (event.key === 'Escape') { event.preventDefault(); closeAuthModal(); return }
+  if (event.key !== 'Tab') return
+  const controls = [...authDialogElement.value.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex="0"]')].filter((element) => element.getClientRects().length)
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+  if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+}
 const authMode = ref('login')
 const authSubmitting = ref(false)
 const authError = ref('')
@@ -267,6 +272,15 @@ const isTeamRep = computed(() => (
 const teamRepLabel = computed(() => {
   const teamName = String(user.value?.teamName || '').trim()
   return `Команда: ${teamName}`
+})
+
+watch(authMode, async mode => {
+  resetMessages()
+  showPassword.value = false
+  if (desktop.value && authModalOpen.value) {
+    await nextTick()
+    authDialogElement.value?.querySelector(mode === 'register' ? 'input[autocomplete=name]' : 'input[type=email]')?.focus()
+  }
 })
 
 function resetMessages() {
@@ -405,8 +419,8 @@ onMounted(async () => {
       await ensureSession()
     }
     syncPasswordChangeModal()
-  } catch {
-    await logout({ remote: true, suppressErrors: true })
+  } catch (error) {
+    authError.value = error.message || 'Не удалось обновить сессию.'
   }
 })
 

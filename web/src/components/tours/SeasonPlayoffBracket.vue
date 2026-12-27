@@ -29,7 +29,9 @@
               :data-round-key="card.roundKey || column.key"
               :data-source-tie-ids="sourceTieIds(card)"
             >
-              <PlayoffMatchCard :card="card" :season-id="seasonId" />
+              <slot name="card" :card="card">
+                <PlayoffMatchCard :card="card" :season-id="seasonId" />
+              </slot>
             </div>
           </div>
         </section>
@@ -55,7 +57,9 @@
               :data-round-key="card.roundKey"
               :data-source-tie-ids="sourceTieIds(card)"
             >
-              <PlayoffMatchCard :card="card" :season-id="seasonId" center />
+              <slot name="card" :card="card">
+                <PlayoffMatchCard :card="card" :season-id="seasonId" center />
+              </slot>
             </div>
           </div>
         </section>
@@ -80,7 +84,9 @@
               :data-round-key="card.roundKey || column.key"
               :data-source-tie-ids="sourceTieIds(card)"
             >
-              <PlayoffMatchCard :card="card" :season-id="seasonId" />
+              <slot name="card" :card="card">
+                <PlayoffMatchCard :card="card" :season-id="seasonId" />
+              </slot>
             </div>
           </div>
         </section>

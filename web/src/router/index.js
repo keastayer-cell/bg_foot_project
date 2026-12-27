@@ -6,6 +6,9 @@ import { cleanCompetitionUrl } from '../store/competitionContext'
 const router = createRouter({
   history: createWebHistory(),
   routes,
+  scrollBehavior(to, from, saved) {
+    if (to.path !== from.path) return saved || { top: 0 }
+  },
 })
 
 router.beforeEach(cleanCompetitionUrl)

@@ -1,5 +1,7 @@
 package com.footballstats.backend.service;
 
+import static com.footballstats.backend.security.StaffFields.staffOnly;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.footballstats.backend.domain.MatchProtocol;
 import com.footballstats.backend.domain.MatchProtocolStatus;
 import com.footballstats.backend.domain.SeasonApplication;
@@ -107,8 +109,8 @@ public class TeamProfileService {
                 player.getId(),
                 player.getFullName(),
                 player.isGoalkeeper(),
-                player.getBirthDate(),
-                player.getResidence(),
+                staffOnly(player.getBirthDate()),
+                staffOnly(player.getResidence()),
                 photos.get(player.getId())
             ))
             .toList();
@@ -209,8 +211,8 @@ public class TeamProfileService {
         Long id,
         String fullName,
         boolean goalkeeper,
-        LocalDate birthDate,
-        String residence,
+        @JsonInclude(JsonInclude.Include.NON_NULL) LocalDate birthDate,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String residence,
         String photoDataUrl
     ) {}
 

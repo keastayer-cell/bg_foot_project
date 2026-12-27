@@ -25,6 +25,26 @@ function createTours(request = vi.fn(async () => [])) {
 }
 
 describe('useAdminTours', () => {
+  it('offers the remaining playoff leg even if the teams met in the regular season', async () => {
+    const tie = { roundCode: 'SEMIFINAL', homeTeamId: 1, awayTeamId: 2, legCount: 2, matchIds: [1] }
+    const { result } = createTours(async path => path.endsWith('/overview')
+      ? { playoffBracket: { ties: [tie, { ...tie, roundCode: 'FINAL', awayTeamId: 3 }] } }
+      : [{ homeTeamId: 1, awayTeamId: 2 }])
+    result.seasonId.value = '3'
+    result.teams.value = [1, 2, 3].map(id => ({ id }))
+    result.seasonMatches.value = [{ homeTeamId: 1, awayTeamId: 2 }]
+    result.tours.value = [{ id: 7, stageType: 'PLAYOFF', name: '1/2 финала' }]
+    result.selectedId.value = '7'
+    await result.onTourChange()
+    expect(result.availableHomeTeams.value.map(team => team.id)).toEqual([1, 2])
+    result.matchForm.homeTeamId = '2'
+    result.matchForm.awayTeamId = '1'
+    expect(result.availableAwayTeams.value.map(team => team.id)).toEqual([1])
+    expect(result.matchLimitMessage.value).toBe('')
+    result.matches.value.push({ homeTeamId: 2, awayTeamId: 1 })
+    expect(result.availableHomeTeams.value).toHaveLength(0)
+  })
+
   it('blocks editing and saving a verified match', async () => {
     const request = vi.fn()
     const { result } = createTours(request)

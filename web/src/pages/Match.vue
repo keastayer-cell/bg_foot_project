@@ -20,39 +20,46 @@
         </div>
         <div class="match-statuses">
           <span class="match-status-badge">{{ scheduleStatusLabel(match.scheduleStatus) }}</span>
-          <span class="match-status-badge">{{ matchStatusLabel(match.protocol?.status) }}</span>
+          <span
+            v-if="!$slots.scoreboard || scheduleStatusLabel(match.scheduleStatus) !== matchStatusLabel(match.protocol?.status)"
+            class="match-status-badge"
+          >{{ matchStatusLabel(match.protocol?.status) }}</span>
         </div>
       </div>
 
       <p v-if="protocolDownloadError" class="error-text">{{ protocolDownloadError }}</p>
 
-      <div class="match-hero">
-        <div class="match-team-card">
-          <img v-if="match.homeTeam.logoDataUrl" :src="match.homeTeam.logoDataUrl" :alt="match.homeTeam.name" class="match-team-logo" />
-          <h2>{{ match.homeTeam.name }}</h2>
-        </div>
+      <slot name="scoreboard" :match="match" :result="protocolResultLabel(match.protocol)"
+        :saved-stats="savedStatsFor" :player-name="lineupPlayerDisplayName">
+        <div class="match-hero">
+          <div class="match-team-card">
+            <img v-if="match.homeTeam.logoDataUrl" :src="match.homeTeam.logoDataUrl" :alt="match.homeTeam.name" class="match-team-logo" />
+            <h2>{{ match.homeTeam.name }}</h2>
+          </div>
 
-        <div class="match-score-card">
-          <p class="match-date">{{ formatDateTime(match.kickoffAt) }}</p>
-          <p v-if="match.venue" class="muted-text">{{ match.venue.name }}<template v-if="match.venue.address"> · {{ match.venue.address }}</template></p>
-          <p v-if="match.scheduleStatus === 'RESCHEDULED' && match.originalKickoffAt" class="match-schedule-note">Перенесён с {{ formatDateTime(match.originalKickoffAt) }}</p>
-          <p v-if="match.scheduleChangeReason" class="match-schedule-note">Причина: {{ match.scheduleChangeReason }}</p>
-          <div class="match-score">{{ matchScoreLabel(match.protocol) }}</div>
-          <p v-if="protocolResultLabel(match.protocol)" class="match-result-note">{{ protocolResultLabel(match.protocol) }}</p>
-          <p class="muted-text">{{ match.seasonName }} · {{ match.tourName }}</p>
-        </div>
+          <div class="match-score-card">
+            <p class="match-date">{{ formatDateTime(match.kickoffAt) }}</p>
+            <p v-if="match.venue" class="muted-text">{{ match.venue.name }}<template v-if="match.venue.address"> · {{ match.venue.address }}</template></p>
+            <p v-if="match.scheduleStatus === 'RESCHEDULED' && match.originalKickoffAt" class="match-schedule-note">Перенесён с {{ formatDateTime(match.originalKickoffAt) }}</p>
+            <p v-if="match.scheduleChangeReason" class="match-schedule-note">Причина: {{ match.scheduleChangeReason }}</p>
+            <div class="match-score">{{ matchScoreLabel(match.protocol) }}</div>
+            <p v-if="protocolResultLabel(match.protocol)" class="match-result-note">{{ protocolResultLabel(match.protocol) }}</p>
+            <p class="muted-text">{{ match.seasonName }} · {{ match.tourName }}</p>
+          </div>
 
-        <div class="match-team-card">
-          <img v-if="match.awayTeam.logoDataUrl" :src="match.awayTeam.logoDataUrl" :alt="match.awayTeam.name" class="match-team-logo" />
-          <h2>{{ match.awayTeam.name }}</h2>
+          <div class="match-team-card">
+            <img v-if="match.awayTeam.logoDataUrl" :src="match.awayTeam.logoDataUrl" :alt="match.awayTeam.name" class="match-team-logo" />
+            <h2>{{ match.awayTeam.name }}</h2>
+          </div>
         </div>
-      </div>
-
+      </slot>
       <section class="lineup-grid">
         <article class="match-section lineup-card" v-for="lineup in lineupCards" :key="lineup.teamId">
           <div class="section-head match-section-head">
             <div>
-              <h3 class="section-title">Состав: {{ lineup.teamName }}</h3>
+              <slot name="lineup-title" :lineup="lineup" :match="match">
+                <h3 class="section-title">Состав: {{ lineup.teamName }}</h3>
+              </slot>
             </div>
             <span class="muted-text">{{ lineupSubmittedLabel(lineup) }}</span>
           </div>
@@ -75,7 +82,9 @@
               <div class="lineup-player-main">
                 <span class="lineup-order">{{ player.sortOrder }}</span>
                 <div class="lineup-player-inline">
-                  <span class="player-name-single-line">{{ lineupPlayerDisplayName(lineup, player) }}</span>
+                  <slot name="player" :player="player" :display-name="lineupPlayerDisplayName(lineup, player)">
+                    <span class="player-name-single-line">{{ lineupPlayerDisplayName(lineup, player) }}</span>
+                  </slot>
                   <span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
                   <span v-if="player.suspended" class="player-suspension-badge" :title="player.suspensionReason || 'Игрок дисквалифицирован'">Дискв.</span>
                 </div>
@@ -95,6 +104,7 @@
                 <label class="lineup-stat-cell yellow-stat-cell" title="Желтые карточки">
                   <input
                     v-model.number="findOrCreateDraftPlayerStat(lineup, player).yellowCards"
+                    :max="findOrCreateDraftPlayerStat(lineup, player).redCards ? 1 : 2"
                     :disabled="protocolSaving || isTechnicalDefeatDraft"
                     min="0"
                     type="number"
@@ -102,9 +112,17 @@
                     aria-label="Желтые карточки"
                   />
                 </label>
-                <label class="lineup-stat-cell red-stat-cell" title="Красные карточки">
+                <span
+                  v-if="findOrCreateDraftPlayerStat(lineup, player).yellowCards === 2 && !findOrCreateDraftPlayerStat(lineup, player).redCards"
+                  class="lineup-stat-cell red-stat-cell"
+                  title="Удаление за вторую ЖК"
+                >
+                  <span class="lineup-stat-marker card-marker red-card-marker" role="img" aria-label="Удаление за вторую ЖК" />
+                </span>
+                <label v-else class="lineup-stat-cell red-stat-cell" title="Прямая красная карточка">
                   <input
                     v-model.number="findOrCreateDraftPlayerStat(lineup, player).redCards"
+                    max="1"
                     :disabled="protocolSaving || isTechnicalDefeatDraft"
                     min="0"
                     type="number"
@@ -140,8 +158,9 @@
                   <span
                     v-if="savedStatsFor(lineup.teamId, player.playerId).redCards"
                     class="lineup-stat-marker card-marker red-card-marker"
-                    :title="`Красные карточки: ${savedStatsFor(lineup.teamId, player.playerId).redCards}`"
-                    :aria-label="`Красные карточки: ${savedStatsFor(lineup.teamId, player.playerId).redCards}`"
+                    role="img"
+                    :title="dismissalLabel(savedStatsFor(lineup.teamId, player.playerId))"
+                    :aria-label="dismissalLabel(savedStatsFor(lineup.teamId, player.playerId))"
                   >
                     <span v-if="savedStatsFor(lineup.teamId, player.playerId).redCards > 1" class="stat-count-badge">{{ savedStatsFor(lineup.teamId, player.playerId).redCards }}</span>
                   </span>
@@ -382,6 +401,10 @@
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { useMatchPage } from '../composables/useMatchPage.js'
 
+const props = defineProps({
+  timeZone: String,
+})
+
 const {
   match,
   loading,
@@ -438,7 +461,13 @@ const {
   matchScoreLabel,
   protocolResultLabel,
   lineupSubmittedLabel,
-} = useMatchPage()
+} = useMatchPage({
+  timeZone: props.timeZone,
+})
+
+function dismissalLabel(stats) {
+  return stats.secondYellow ? 'Удаление за вторую ЖК' : 'Прямая красная карточка'
+}
 </script>
 
 <style scoped src="../styles/pages/match.css"></style>

@@ -1,0 +1,102 @@
+/* Shared controls for content pages. Tours and the comparison variants keep their own layout. */
+.variant-4 {
+  --space: clamp(14px, 1.65vw, 24px);
+  --display: 650 clamp(1.75rem, 3vw, 2.65rem)/1.12 var(--headline);
+  --title: 600 clamp(1.23rem, 2vw, 1.55rem)/1.2 var(--headline);
+  --danger: #a11a2e;
+  --success: #136145;
+  --rule: #c2c7d0;
+}
+.variant-4:not([data-page=tours]) .app-shell { min-height: 100dvh; }
+.variant-4 .content-wrap .section-wrap {
+  min-width: 0;
+  gap: 16px;
+  padding-block: 20px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.variant-4 .content-wrap .section-wrap.match-preview { padding-top: 0; }
+.variant-4 .section-wrap :where(h1,h2,h3,p) { margin: 0; }
+.variant-4 .section-wrap :is(.card, .catalog-surface, .catalog-toolbar, .catalog-header, .ui-state),
+.variant-4 .app-shell .auth-modal {
+  background: white;
+  border: none;
+  border-radius: 0;
+  color: var(--ink);
+  box-shadow: none;
+  min-width: 0;
+  padding: var(--space);
+}
+.variant-4 .section-wrap .catalog-surface { padding: 0; }
+.variant-4 .section-wrap :is(.section-title, .entity-panel h2), .variant-4 .auth-modal .section-title {
+  font: var(--title); text-transform: uppercase; letter-spacing: normal;
+}
+.variant-4 .section-wrap :is(.catalog-kicker,.eyebrow,.account-kicker,.admin-panel-kicker,.api-index-kicker),
+.variant-4 .auth-modal .auth-modal-kicker {
+  color: var(--muted); font-weight: 650; font-size: .75rem; letter-spacing: .04em;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.variant-4 .section-wrap :is(.muted, .muted-text, .empty-text) { color: var(--muted); font-size: .875rem; }
+.variant-4 .app-shell :is(.section-wrap, .auth-modal) :is(.btn-ghost, .btn-primary, .btn-danger, .team-profile-roster-btn) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 9px 16px; color: var(--ink);
+  background: white; border: 1px solid var(--rule); border-radius: 3px;
+  box-shadow: none; font-weight: 600; font-size: .875rem; line-height: 1.25;
+  text-decoration: none; max-width: 100%; white-space: normal;
+}
+.variant-4 .app-shell :is(.section-wrap, .auth-modal) :is(.btn-primary, .team-profile-roster-btn, .is-favorite) {
+  background: var(--gold); border-color: var(--gold);
+}
+.variant-4 .app-shell :is(.section-wrap, .auth-modal) .btn-danger {
+  background: var(--danger); color: white; border-color: var(--danger);
+}
+.variant-4 .app-shell :is(.section-wrap, .auth-modal) :is(.btn-primary,.btn-ghost,.team-profile-roster-btn):hover:not(:disabled) {
+  background: var(--ink); border-color: var(--ink); color: white;
+}
+.variant-4 .app-shell :is(.section-wrap,.auth-modal) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
+  min-height: 44px; max-width: 100%; min-width: 0; color: var(--ink);
+  background-color: white; border: 1px solid var(--rule); border-radius: 3px;
+  box-shadow: none; font: 500 .95rem/1.35 'Golos Preview',sans-serif;
+}
+.variant-4 .app-shell :is(.section-wrap,.auth-modal) :is(input,textarea)::placeholder { color: var(--muted); }
+.variant-4 .app-shell :is(.section-wrap,.auth-modal) :is(input,select,textarea):focus-visible {
+  outline: 2px solid var(--brand); outline-offset: 1px;
+}
+.variant-4 .app-shell :is(.section-wrap,.auth-modal) .error-text { color: var(--danger); }
+.variant-4 .app-shell :is(.section-wrap,.auth-modal) .success-text { color: var(--success); }
+.variant-4 .section-wrap .breadcrumbs, .variant-4 .team-profile-backline {
+  min-height: 44px; font-size: .875rem; color: var(--muted);
+}
+.variant-4 .section-wrap .breadcrumbs a { font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
+.variant-4 .section-wrap .breadcrumbs b { color: var(--ink); }
+.variant-4 .section-wrap :is(.catalog-header, .entity-hero, .discipline-hero, .league-hero) {
+  background: var(--night); color: white; --muted: #c4cad7;
+  padding: clamp(18px, 2.1vw, 32px) var(--space); border-left: 6px solid var(--gold);
+}
+.variant-4 .section-wrap :is(.catalog-header, .entity-hero, .discipline-hero, .league-hero) :is(.catalog-kicker,.eyebrow) { color: var(--gold); }
+.variant-4 .section-wrap :is(.catalog-header, .entity-hero, .discipline-hero, .league-hero) :is(.section-title,h1) {
+  color: white; font: var(--display); text-transform: uppercase; margin-block: 4px;
+}
+.variant-4 .section-wrap .catalog-description { font-size: .9rem; color: var(--muted); }
+.variant-4 .catalog-total { border-color: #505464; font-size: .85rem; }
+.variant-4 .catalog-total strong { font: 600 2.5rem/1 var(--headline); color: var(--gold); }
+.variant-4 .catalog-total span { color: var(--muted); font-size: .8rem; }
+.variant-4 .catalog-page :is(.catalog-search>span,.catalog-results-meta,.catalog-toolbar-note,.catalog-pagination) {
+  font-size: .85rem; color: var(--muted);
+}
+.variant-4 .section-wrap .catalog-toolbar { padding-block: 15px; }
+.variant-4 .catalog-page .catalog-row-link { font: 550 .85rem 'Golos Preview',sans-serif; color: var(--brand); }
+.variant-4 .catalog-page .catalog-row-link span { margin-left: 4px; }
+.variant-4 .section-wrap :is(.teams-row,.players-row,.season-transfer-item,.team-profile-history-row) {
+  background: white; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink);
+}
+.variant-4 .section-wrap :is(.teams-row,.players-row,.team-profile-history-row):is(:hover,:focus-within) { background: var(--accent-bg); }
+.variant-4 .section-wrap :is(.players-table-head,.transfer-table-head,.team-profile-history-head) {
+  background: var(--ink); color: white; font-size: .85rem;
+}
+@media (max-width: 640px) {
+  .variant-4 .content-wrap .section-wrap { gap: 12px; padding-block: 12px; }
+  .variant-4 .section-wrap :is(.catalog-description,.catalog-results-meta) { font-size: .8rem; }
+  .variant-4 .app-shell :is(.section-wrap,.auth-modal) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) { font-size: 1rem; }
+}

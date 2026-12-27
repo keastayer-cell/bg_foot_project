@@ -28,6 +28,7 @@ import java.util.Map;
 @Service
 public class TourService {
 
+    private final PlayoffProgressionService playoffs;
     private final TourRepository tourRepository;
     private final TourMatchRepository tourMatchRepository;
     private final SeasonRepository seasonRepository;
@@ -39,6 +40,7 @@ public class TourService {
     private final LeagueVenueRepository leagueVenueRepository;
 
     public TourService(
+        PlayoffProgressionService playoffs,
         TourRepository tourRepository,
         TourMatchRepository tourMatchRepository,
         SeasonRepository seasonRepository,
@@ -49,6 +51,7 @@ public class TourService {
         SiteNotificationService siteNotificationService,
         LeagueVenueRepository leagueVenueRepository
     ) {
+        this.playoffs = playoffs;
         this.tourRepository = tourRepository;
         this.tourMatchRepository = tourMatchRepository;
         this.seasonRepository = seasonRepository;
@@ -171,6 +174,7 @@ public class TourService {
         match.setUpdatedAt(OffsetDateTime.now());
         match.setActive(true);
         TourMatch savedMatch = tourMatchRepository.save(match);
+        playoffs.link(savedMatch);
         if (matchProtocolRepository.findByMatch_Id(savedMatch.getId()).isEmpty()) {
             com.footballstats.backend.domain.MatchProtocol protocol = new com.footballstats.backend.domain.MatchProtocol();
             protocol.setMatch(savedMatch);
@@ -201,6 +205,7 @@ public class TourService {
             );
         }
 
+        playoffs.unlink(match);
         tourMatchRepository.delete(match);
 
         if (tour.isPublished() && tourMatchRepository.countByTour_IdAndActiveTrue(tourId) == 0) {

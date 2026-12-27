@@ -5,7 +5,7 @@ import { createMatchesApi } from '../api/matches'
 import { useMatchLineups } from './useMatchLineups'
 import { stripTeamSuffix } from '../utils/matchPresentation'
 
-export function useMatchPage() {
+export function useMatchPage({ timeZone } = {}) {
   const route = useRoute()
   const navigationState = window.history.state || {}
   const { optionalAuthApiRequest, optionalAuthApiRequestRaw, authorizedApiRequest, user, hasRole } = useAuth()
@@ -304,7 +304,7 @@ export function useMatchPage() {
           sortOrder: player.sortOrder,
           goals: saved.goals,
           yellowCards: saved.yellowCards,
-          redCards: saved.redCards,
+          redCards: saved.secondYellow ? 0 : saved.redCards,
         })
       }
     }
@@ -379,6 +379,14 @@ export function useMatchPage() {
   function buildProtocolPayload(asVerified) {
     const homeTechnicalDefeat = Boolean(protocolDraft.value.homeTechnicalDefeat)
     const awayTechnicalDefeat = Boolean(protocolDraft.value.awayTechnicalDefeat)
+    for (const { yellowCards, redCards } of protocolDraft.value.playerStats) {
+      const yellow = Number(yellowCards)
+      const red = Number(redCards)
+      if (!Number.isInteger(yellow) || !Number.isInteger(red) || yellow < 0 || red < 0 || yellow > 2 || red > 1) {
+        throw new Error('У игрока может быть до двух жёлтых карточек и одно удаление за матч.')
+      }
+      if (yellow === 2 && red > 0) throw new Error('Вторая ЖК уже означает удаление. Уберите прямую КК.')
+    }
     const normalizedStats = protocolDraft.value.playerStats.map((playerStat) => ({
       teamId: playerStat.teamId,
       playerId: playerStat.playerId,
@@ -489,7 +497,8 @@ export function useMatchPage() {
       const key = statKey(event.teamId, event.playerId)
       const current = map.get(key) || emptyStats()
       if (event.eventType === 'GOAL' || event.eventType === 'PENALTY_GOAL') current.goals += 1
-      if (event.eventType === 'YELLOW_CARD') current.yellowCards += 1
+      if (event.eventType === 'SECOND_YELLOW_RED') current.secondYellow = true
+      if (event.eventType === 'YELLOW_CARD' || event.eventType === 'SECOND_YELLOW_RED') current.yellowCards += 1
       if (event.eventType === 'RED_CARD' || event.eventType === 'SECOND_YELLOW_RED') current.redCards += 1
       map.set(key, current)
     }
@@ -531,6 +540,7 @@ export function useMatchPage() {
     const date = new Date(value)
     if (Number.isNaN(date.getTime())) return '—'
     return new Intl.DateTimeFormat('ru-RU', {
+      timeZone,
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',

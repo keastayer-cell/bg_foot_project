@@ -11,6 +11,32 @@ import java.util.List;
 
 public interface PlayerRepository extends JpaRepository<Player, Long> {
 
+    interface CareerStats {
+        Long getPlayerId();
+        int getGoals();
+        int getYellowCards();
+        int getRedCards();
+    }
+
+    String COUNTABLE_EVENTS = """
+        FROM MatchEvent e JOIN e.match m JOIN m.tour t JOIN m.protocol protocol
+        WHERE m.active = true AND t.active = true AND t.published = true
+          AND m.scheduleStatus <> com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
+          AND protocol.status = com.footballstats.backend.domain.MatchProtocolStatus.VERIFIED
+        """;
+    String GOALS = "e.eventType IN (GOAL, PENALTY_GOAL)";
+    String YELLOWS = "e.eventType IN (YELLOW_CARD, SECOND_YELLOW_RED)";
+    String REDS = "e.eventType IN (RED_CARD, SECOND_YELLOW_RED)";
+
+    @Query("SELECT e.player.id AS playerId, "
+        + "SUM(CASE WHEN " + GOALS + " THEN 1 ELSE 0 END) AS goals, "
+        + "SUM(CASE WHEN " + YELLOWS + " THEN 1 ELSE 0 END) AS yellowCards, "
+        + "SUM(CASE WHEN " + REDS + " THEN 1 ELSE 0 END) AS redCards "
+        + COUNTABLE_EVENTS + " AND e.player.id IN :ids GROUP BY e.player.id")
+    List<CareerStats> careerStats(@Param("ids") List<Long> ids);
+
+    String PLAYER_EVENTS = "SELECT COUNT(e) " + COUNTABLE_EVENTS + " AND e.player = p AND ";
+
     Page<Player> findByActiveTrueOrderByFullName(Pageable pageable);
 
     @Query("""
@@ -42,11 +68,11 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
                             AND sp.active = TRUE
                             AND (:teamId IS NULL OR sp.team.id = :teamId)
                           ))
-              AND (:goals IS NULL OR p.goals = :goals)
-              AND (:yellowCards IS NULL OR p.yellowCards = :yellowCards)
-              AND (:redCards IS NULL OR p.redCards = :redCards)
-            ORDER BY p.fullName
-            """)
+            """
+            + " AND (:goals IS NULL OR (" + PLAYER_EVENTS + GOALS + ") = :goals)"
+            + " AND (:yellowCards IS NULL OR (" + PLAYER_EVENTS + YELLOWS + ") = :yellowCards)"
+            + " AND (:redCards IS NULL OR (" + PLAYER_EVENTS + REDS + ") = :redCards)"
+            + " ORDER BY p.fullName, p.id")
     Page<Player> searchPlayers(
         @Param("activeFlag") int activeFlag,
       @Param("namePattern") String namePattern,

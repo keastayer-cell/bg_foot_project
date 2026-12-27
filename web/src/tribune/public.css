@@ -1,0 +1,135 @@
+/* Catalogs and profiles */
+.variant-4 .teams-list { --crest: 40px; column-gap: 1px; background: var(--line); }
+.variant-4 .teams-list .teams-name { font-size: 1.02rem; font-weight: 650; }
+.variant-4 .players-list .players-number { color: var(--muted); font: 500 1.03rem var(--headline); }
+.variant-4 .players-list .players-name-btn { color: var(--ink); font-size: 1rem; font-weight: 600; text-align: left; }
+.variant-4 .players-list .players-birth-meta { font-size: .875rem; }
+.variant-4 .team-profile-page { --crest: clamp(60px, 7vw, 96px); }
+.variant-4 .section-wrap .team-profile-subtitle { color: #d4d8e3; font-size: .95rem; }
+.variant-4 .section-wrap .team-profile-copy .team-profile-status {
+  background: none; color: #d4d8e3; padding: 0; border: 0; font-size: .8rem;
+}
+.variant-4 .section-wrap .team-profile-copy-top .catalog-kicker { margin: 0; }
+.variant-4 .section-wrap .team-profile-season-contact { background: var(--bg); color: var(--ink); border-radius: 0; }
+.variant-4 .section-wrap :is(.team-profile-season-contact-label,.team-profile-stat-label,.team-profile-stat-card .muted,.team-profile-history-tournament) {
+  font-size: .8rem; color: var(--muted);
+}
+.variant-4 .section-wrap .team-profile-stat-card { background: white; border-color: var(--line); }
+.variant-4 .section-wrap .team-profile-stat-card strong { font: 600 2.15rem/1 var(--headline); }
+.variant-4 .section-wrap :is(.team-profile-form-pill, .team-profile-result-pill) {
+  border: 0; border-radius: 2px; font-size: .8rem; background: var(--bg); color: var(--ink);
+}
+.variant-4 .team-profile-page .team-profile-form-pill { width: 22px; height: 24px; }
+.variant-4 .team-profile-page .is-win { color: var(--success); background: #d7f1e5; }
+.variant-4 .team-profile-page :is(.is-loss, .is-lose) { color: var(--danger); background: #ffe3e6; }
+.variant-4 .section-wrap .team-profile-history-matchup { color: var(--ink); font-size: 1rem; }
+.variant-4 .section-wrap .team-profile-history-date { color: var(--muted); font-size: .85rem; }
+.variant-4 .section-wrap .team-profile-history-score { font: 600 1.375rem/1.2 var(--headline); color: var(--ink); }
+.variant-4 .team-profile-page .team-profile-modal { background: white; border-radius: 0; color: var(--ink); }
+.variant-4 .content-wrap .entity-page { max-width: none; }
+.variant-4 .entity-hero .entity-avatar, .variant-4 .account-hero .account-avatar {
+  width: clamp(100px,10vw,150px); height: auto; aspect-ratio: 1; flex: none;
+  border: 0; border-radius: 0; background: var(--gold); color: var(--ink);
+  font: 650 clamp(2rem,4vw,3.5rem)/1 var(--headline);
+}
+.variant-4 .entity-page .entity-hero p:not(.eyebrow) { color: #d4d8e3; }
+.variant-4 .entity-page .entity-panel h2 { padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.variant-4 .entity-panel .entity-stats { margin-bottom: 0; gap: 2px; }
+.variant-4 .entity-panel .entity-stats div { padding: 15px; background: var(--bg); border-radius: 0; }
+.variant-4 .entity-panel .entity-stats div:first-child { background: var(--accent-bg); }
+.variant-4 .entity-panel .entity-stats :is(dt,dd) { color: var(--ink); }
+.variant-4 .entity-panel .entity-stats dd { font: 650 2.5rem/1.2 var(--headline); }
+.variant-4 .entity-panel :is(.entity-history,.entity-facts,.entity-list) > :is(div,a) {
+  background: white; border: 0; border-radius: 0; padding: 12px 0; border-bottom: 1px solid var(--line); color: var(--ink);
+}
+.variant-4 .entity-panel :is(.entity-history,.entity-list) span { color: var(--muted); }
+.variant-4 .transfer-surface :is(.transfer-cell,.transfer-request-date) { font-size: .9rem; color: var(--ink); }
+.variant-4 .transfer-surface .transfer-status-badge { color: var(--ink); font-size: .8rem; border-color: var(--line); }
+.variant-4 .catalog-page .catalog-list-head h2 { font: var(--title); text-transform: uppercase; }
+.variant-4 .section-wrap .catalog-pagination { padding: 12px; }
+.variant-4 .catalog-page .catalog-pagination .btn-ghost { font-size: .85rem; }
+@media (max-width: 640px) {
+  .variant-4 .section-wrap .catalog-toolbar .catalog-search { flex: 1 1 50%; }
+  .variant-4 .app-shell .catalog-toolbar button.btn-ghost { max-width: 33%; padding: 4px 8px; font-size: .78rem; }
+  .variant-4 .teams-list { --crest: 34px; }
+  .variant-4 .teams-list .teams-name, .variant-4 .players-list .players-name-btn { font-size: .93rem; }
+  .variant-4 .entity-page .entity-hero { align-items: center; gap: 12px; }
+  .variant-4 .entity-hero .entity-avatar, .variant-4 .account-hero .account-avatar { width: 72px; }
+  .variant-4 .section-wrap :is(.team-profile-hero,.entity-hero) h1 { font-size: 1.52rem; }
+  .variant-4 .team-profile-page .team-profile-form-strip { gap: 2px; flex-wrap: wrap; }
+  .variant-4 .team-profile-page .team-profile-form-pill { width: 18px; height: 21px; font-size: .75rem; }
+  .variant-4 .section-wrap .team-profile-stat-card { padding: 12px; }
+}
+
+/* League, discipline and honours */
+.variant-4 .content-wrap .league-page .league-subnav { border-radius: 0; background: none; gap: 4px; border: 0; }
+.variant-4 .content-wrap .league-page .league-subnav-link { box-shadow: none; filter: none;
+  min-height: 44px; padding: 8px 16px; font-size: .9rem;
+  border: 0; border-radius: 0; background: none; color: white; font-weight: 600;
+}
+.variant-4 .content-wrap .league-page .league-subnav-link:is(:hover,:focus-visible,.league-subnav-link-active) { color: var(--ink); background: var(--gold); }
+.variant-4 .league-page :is(.leadership-card,.venue-card,.regulation-group,.regulation-document) {
+  color: var(--ink); border-radius: 0; border-color: var(--line); background: var(--bg); box-shadow: none;
+}
+.variant-4 .league-page .regulation-document { background: white; }
+.variant-4 .league-page :is(.leadership-avatar-fallback,.venue-visual-fallback,.regulation-pdf-mark,.venue-chip) {
+  color: var(--gold); background: var(--night); border: none; border-radius: 0;
+}
+.variant-4 .league-page :is(.leadership-copy,.venue-copy,.regulation-group) :is(h3,h4,strong,a) { color: var(--ink); }
+.variant-4 .league-page :is(.leadership-role,.venue-address) { color: var(--muted); font-size: .86rem; }
+.variant-4 .discipline-page .discipline-summary > div { background: var(--bg); border-radius: 0; }
+.variant-4 .discipline-page .discipline-summary strong { color: var(--ink); }
+.variant-4 .discipline-page .discipline-table-wrap :is(td,th) { border-color: var(--line); color: var(--ink); }
+.variant-4 .discipline-page .discipline-table-wrap th { background: var(--ink); color: white; }
+.variant-4 .discipline-page :is(.status,.card-count) { color: var(--ink); background: var(--bg); border-radius: 2px; }
+.variant-4 .discipline-page :is(.suspended, .red) { color: var(--danger); background: #ffe3e6; }
+.variant-4 .discipline-page :is(.yellow,.threshold) { color: #6b4700; background: var(--accent-bg); }
+.variant-4 .hall-page .hall-filters { background: white; border-radius: 0; border: 0; padding: var(--space); }
+.variant-4 .hall-page :is(.hall-edition-mark,.hall-award-avatar) { background: var(--gold); color: var(--ink); border-radius: 0; }
+.variant-4 .hall-page :is(.hall-edition-head, .hall-honors,.hall-award-card,.hall-podium > *) {
+  background: white; border-radius: 0; border-color: var(--line); color: var(--ink);
+}
+.variant-4 .hall-page :is(.hall-edition-head,.hall-honors) :is(h2,h3) { font: var(--title); color: var(--ink); }
+.variant-4 .hall-page :is(.hall-team-link,.hall-person-link,.hall-award-stat) { color: var(--brand); }
+.variant-4 .hall-page .hall-selection { background: var(--night); color: white; --muted: #c4cad7; }
+.variant-4 .hall-page .hall-selection .catalog-kicker { color: var(--gold); }
+.variant-4 .team-profile-hero .team-profile-hero-main { grid-template-columns: var(--crest) minmax(0,1fr); gap: 24px; }
+.variant-4 .content-wrap .team-profile-hero .team-profile-status.is-active::before { background: var(--gold); }
+.variant-4 .section-wrap .entity-panel .entity-facts dt { color: var(--muted); }
+.variant-4 .section-wrap .entity-panel .entity-history strong { color: var(--ink); }
+.variant-4 .content-wrap .hall-page { max-width: none; width: 100%; }
+.variant-4 .hall-page :is(.hall-filters,.hall-podium-place,.hall-award-card,.hall-edition) { box-shadow: none; }
+.variant-4 .hall-page :is(.hall-podium-place,.hall-award-card)::after { content: none; }
+.variant-4 .hall-page .hall-podium .hall-podium-place { background: var(--bg); border: none; box-shadow: none; }
+.variant-4 .hall-page .hall-podium .hall-podium-champion { background: var(--accent-bg); border-top: 4px solid var(--gold); }
+.variant-4 .hall-page .hall-podium-place :is(strong,a) { font-size: 1.08rem; color: var(--ink); }
+.variant-4 .hall-page .hall-podium-place small { font-size: .75rem; color: var(--muted); }
+.variant-4 .hall-page .hall-podium-place > span { color: var(--ink); font: 600 1.7rem var(--headline); border: 0; }
+.variant-4 .hall-page .hall-podium-champion > span { background: var(--gold); }
+.variant-4 .hall-page .hall-award-card { border: 1px solid var(--line); }
+.variant-4 .hall-page .hall-award-card::before { background: var(--line); }
+.variant-4 .hall-page .hall-award-card :is(.hall-person-link,strong) { color: var(--ink); font-size: 1rem; }
+.variant-4 .hall-page .hall-award-card :is(small,.hall-team-link) { color: var(--muted); font-size: .8rem; }
+.variant-4 .hall-page .hall-selection-title h3 { font: var(--display); }
+.variant-4 .hall-page .hall-selection-title h3 span { color: var(--gold); }
+.variant-4 .section-wrap .competition-context-picker label > span { color: var(--muted); font-size: .77rem; }
+.variant-4 .section-wrap .transfer-season { grid-template-columns: minmax(0,1fr); flex-basis: 440px; width: auto; }
+.variant-4 .section-wrap .discipline-hero { grid-template-columns: auto minmax(580px,1fr); }
+.variant-4 .discipline-hero .competition-context-picker { max-width: 700px; }
+.variant-4 .section-wrap .discipline-table-card h2 { font: var(--title); text-transform: uppercase; }
+.variant-4 .section-wrap .discipline-table-wrap .status.suspended { color: var(--danger); background: #ffe3e6; }
+.variant-4 .team-profile-page .team-profile-select-wrap { flex-basis: 410px; width: 410px; max-width: 100%; }
+.variant-4 .team-profile-page .team-profile-season-contact { padding: 8px 14px; }
+.variant-4 .team-profile-page .team-profile-season-contact strong { font-size: .9rem; }
+.variant-4 .team-profile-page .team-profile-modal :is(.team-profile-season-roster-headline,.team-profile-season-roster-row) {
+  grid-template-columns: minmax(0,1.5fr) 150px minmax(0,1fr); font-size: .9rem;
+}
+.variant-4 .team-profile-modal .team-profile-season-roster-row .muted { font-size: .85rem; }
+.variant-4 .team-profile-page .team-profile-season-roster-headline { border-bottom: 2px solid var(--ink); }
+.variant-4 .app-shell .section-wrap .team-profile-back, .variant-4 .app-shell .match-preview .match-topbar-actions a {
+  border: none; background: transparent; padding-left: 0; color: var(--ink);
+}
+.variant-4 .app-shell .section-wrap .team-profile-back:hover:not(:disabled),
+.variant-4 .app-shell .match-preview .match-topbar-actions a:hover:not(:disabled) {
+  color: var(--brand); background: transparent; text-decoration: underline; text-underline-offset: 3px;
+}

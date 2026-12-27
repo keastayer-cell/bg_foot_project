@@ -145,7 +145,7 @@ public class SeasonPlayoffService {
             .filter(match -> SeasonStructureService.REGULAR_STAGE.equalsIgnoreCase(match.getTour().getStageType()))
             .toList();
 
-        if (regularMatches.isEmpty()) {
+        if (regularMatches.stream().allMatch(match -> match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED)) {
             throw new IllegalArgumentException("Нельзя завершить регулярный этап без сыгранных матчей.");
         }
 
@@ -155,6 +155,7 @@ public class SeasonPlayoffService {
         }
         for (TourMatch match : regularMatches) {
             matchesPerTour.computeIfPresent(match.getTour().getId(), (ignored, count) -> count + 1);
+            if (match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED) continue;
             MatchProtocol protocol = match.getProtocol();
             if (protocol == null || protocol.getStatus() != MatchProtocolStatus.VERIFIED) {
                 throw new IllegalArgumentException(
@@ -231,7 +232,7 @@ public class SeasonPlayoffService {
             .mapToInt(Tour::getSortOrder)
             .max()
             .orElse(0);
-        syncPlayoffTours(season, config, actorUserId, lastRegularSortOrder);
+        syncPlayoffTours(season, config, actorUserId, lastRegularSortOrder, regularMatches.get(0).getTour().getCompetition());
 
         season.setStatus(SeasonStatus.ACTIVE);
         season.setUpdatedByUserId(actorUserId);
@@ -252,9 +253,15 @@ public class SeasonPlayoffService {
         if (!plans.isEmpty()) {
             RoundPlan firstRound = plans.get(0);
             List<SeasonPlayoffTie> firstRoundTies = new ArrayList<>();
+            // Mirror each half recursively so the top two seeds enter opposite branches.
+            List<Integer> seeds = List.of(1);
+            while (seeds.size() < firstRound.tieCount()) {
+                int mirror = seeds.size() * 2 + 1;
+                seeds = seeds.stream().flatMap(seed -> java.util.stream.Stream.of(seed, mirror - seed)).toList();
+            }
             for (int slotIndex = 0; slotIndex < firstRound.tieCount(); slotIndex += 1) {
-                int homeSeed = slotIndex + 1;
-                int awaySeed = teamCount - slotIndex;
+                int homeSeed = seeds.get(slotIndex);
+                int awaySeed = teamCount + 1 - homeSeed;
                 SeasonPlayoffTie tie = new SeasonPlayoffTie();
                 tie.setBracket(bracket);
                 tie.setRoundCode(firstRound.roundCode());
@@ -328,22 +335,20 @@ public class SeasonPlayoffService {
         }
     }
 
-    private void syncPlayoffTours(Season season, SeasonPlayoffConfig config, Long actorUserId, int regularSortOrderMax) {
+    private void syncPlayoffTours(Season season, SeasonPlayoffConfig config, Long actorUserId, int regularSortOrderMax, com.footballstats.backend.domain.Competition championship) {
         List<RoundPlan> plans = roundPlans(config.getTeamCount() == null ? 0 : config.getTeamCount(), config.isThirdPlaceEnabled());
         OffsetDateTime now = OffsetDateTime.now();
 
         for (int index = 0; index < plans.size(); index += 1) {
             RoundPlan plan = plans.get(index);
-            Tour tour = tourRepository.findBySeason_IdAndNameIgnoreCase(season.getId(), tourNameForRound(plan.roundCode()))
-                .orElseGet(Tour::new);
-
-            if (tour.getSeason() == null) {
-                tour.setSeason(season);
-                tour.setCreatedByUserId(actorUserId);
-                tour.setCreatedAt(now);
-            }
+            // Cup rounds can have the same display name in this season.
+            Tour tour = new Tour();
+            tour.setSeason(season);
+            tour.setCreatedByUserId(actorUserId);
+            tour.setCreatedAt(now);
             tour.setName(tourNameForRound(plan.roundCode()));
             tour.setStageType(PLAYOFF_STAGE);
+            tour.setCompetition(championship);
             tour.setRoundNumber(null);
             tour.setSortOrder(regularSortOrderMax + index + 1);
             tour.setPublished(false);
@@ -403,7 +408,7 @@ public class SeasonPlayoffService {
         return label + " · пара " + slotOrder;
     }
 
-    private String tourNameForRound(String roundCode) {
+    static String tourNameForRound(String roundCode) {
         return switch (roundCode) {
             case "ROUND_OF_16" -> "1/8 финала";
             case "QUARTERFINAL" -> "1/4 финала";

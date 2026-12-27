@@ -67,8 +67,10 @@ public class SeasonPlayerStatsService {
 
             switch (event.getEventType()) {
                 case GOAL, PENALTY_GOAL -> stats.goals += 1;
-                case YELLOW_CARD -> stats.yellowCards += 1;
-                case RED_CARD, SECOND_YELLOW_RED -> stats.redCards += 1;
+                case YELLOW_CARD, RED_CARD, SECOND_YELLOW_RED -> {
+                    stats.yellowCards += event.getEventType().cautions();
+                    stats.redCards += event.getEventType().dismissals();
+                }
                 default -> {
                 }
             }

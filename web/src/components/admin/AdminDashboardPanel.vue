@@ -15,7 +15,7 @@
       <section v-for="group in groups" :key="group.scope" class="dashboard-group" :class="`dashboard-group-${group.scope.toLowerCase()}`">
         <header class="dashboard-group-head"><p>{{ group.kicker }}</p><h4>{{ group.title }}</h4><span>{{ group.description }}</span></header>
         <div class="dashboard-grid">
-          <component :is="task.path ? 'a' : 'button'" v-for="task in group.tasks" :key="task.key" class="dashboard-task" :class="{ 'is-clear': task.count === 0, 'has-tasks': task.count > 0 }" :href="task.path || undefined" type="button" @click="!task.path && $emit('open-task', { tab: task.adminTab, seasonId, competitionId })">
+          <component :is="task.path ? 'a' : 'button'" v-for="task in group.tasks" :key="task.key" class="dashboard-task" :class="{ 'is-clear': task.count === 0, 'has-tasks': task.count > 0 }" :href="task.path ? router.resolve(task.path).href : undefined" type="button" @click="!task.path && $emit('open-task', { tab: task.adminTab, seasonId, competitionId })">
             <span>{{ taskLabels[task.key] || task.label }}</span><strong>{{ task.count }}</strong><small aria-hidden="true">→</small>
           </component>
         </div>
@@ -38,7 +38,8 @@ defineEmits(['open-task'])
 const { authorizedApiRequest } = useAuth()
 const catalog = createCatalogApi(authorizedApiRequest)
 const competitionApi = createCompetitionsApi(authorizedApiRequest)
-const { seasonId, competitionId, selectAvailable, syncUrl } = useCompetitionContext(useRoute(), useRouter())
+const router = useRouter()
+const { seasonId, competitionId, selectAvailable, syncUrl } = useCompetitionContext(useRoute(), router)
 const seasons = ref([])
 const competitions = ref([])
 const tasks = ref([])

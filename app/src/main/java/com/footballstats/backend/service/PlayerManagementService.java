@@ -1,5 +1,7 @@
 package com.footballstats.backend.service;
 
+import static com.footballstats.backend.security.StaffFields.staffOnly;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.footballstats.backend.domain.Player;
 import com.footballstats.backend.domain.PlayerTeam;
 import com.footballstats.backend.domain.PlayerPosition;
@@ -64,7 +66,12 @@ public class PlayerManagementService {
         Map<Long, String> photos = mediaAssetService.loadDataUrls(
             MediaAssetService.OWNER_PLAYER, playerIds, MediaAssetService.KIND_PLAYER_PHOTO
         );
-        return players.map(player -> toData(player, activeTeams.get(player.getId()), seasonAssignments.get(player.getId()), photos.get(player.getId())));
+        Map<Long, PlayerRepository.CareerStats> totals = new LinkedHashMap<>();
+        if (!playerIds.isEmpty()) {
+            playerRepository.careerStats(playerIds).forEach(row -> totals.put(row.getPlayerId(), row));
+        }
+        return players.map(player -> toData(player, activeTeams.get(player.getId()), seasonAssignments.get(player.getId()),
+            photos.get(player.getId()), totals.get(player.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -93,7 +100,7 @@ public class PlayerManagementService {
     @Transactional
     public PlayerData create(PlayerUpsert command, Long actorUserId) {
         String fullName = command.fullName().strip();
-        if (playerRepository.existsByFullNameIgnoreCase(fullName)) {
+        if (!command.confirmNamesake() && playerRepository.existsByFullNameIgnoreCase(fullName)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок с таким именем уже существует.");
         }
         Player player = new Player();
@@ -106,7 +113,7 @@ public class PlayerManagementService {
     public PlayerData update(Long playerId, PlayerUpsert command, Long actorUserId) {
         Player player = requirePlayer(playerId);
         String fullName = command.fullName().strip();
-        if (!player.getFullName().equalsIgnoreCase(fullName) && playerRepository.existsByFullNameIgnoreCase(fullName)) {
+        if (!player.getFullName().equalsIgnoreCase(fullName) && !command.confirmNamesake() && playerRepository.existsByFullNameIgnoreCase(fullName)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок с таким именем уже существует.");
         }
         apply(player, command, actorUserId);
@@ -192,6 +199,17 @@ public class PlayerManagementService {
         SeasonPlayerService.ActiveSeasonAssignment seasonAssignment,
         String photoDataUrl
     ) {
+        var stats = playerRepository.careerStats(List.of(player.getId())).stream().findFirst().orElse(null);
+        return toData(player, activeTeam, seasonAssignment, photoDataUrl, stats);
+    }
+
+    private PlayerData toData(
+        Player player,
+        PlayerTeam activeTeam,
+        SeasonPlayerService.ActiveSeasonAssignment seasonAssignment,
+        String photoDataUrl,
+        PlayerRepository.CareerStats stats
+    ) {
         return new PlayerData(
             player.getId(), player.getFullName(),
             activeTeam == null ? null : activeTeam.getTeam().getId(),
@@ -200,8 +218,9 @@ public class PlayerManagementService {
             seasonAssignment == null ? null : seasonAssignment.teamName(),
             seasonAssignment == null ? null : seasonAssignment.seasonId(),
             seasonAssignment == null ? null : seasonAssignment.seasonName(),
-            photoDataUrl, player.getBirthDate(), player.getResidence(), player.getSeasonId(), player.isGoalkeeper(), player.getPosition(),
-            player.getGoals(), player.getYellowCards(), player.getRedCards(), player.isActive(),
+            photoDataUrl, staffOnly(player.getBirthDate()), staffOnly(player.getResidence()), player.getSeasonId(), player.isGoalkeeper(), player.getPosition(),
+            stats == null ? 0 : stats.getGoals(), stats == null ? 0 : stats.getYellowCards(),
+            stats == null ? 0 : stats.getRedCards(), player.isActive(),
             player.getCreatedByUserId(), player.getUpdatedByUserId(), player.getCreatedAt(), player.getUpdatedAt()
         );
     }
@@ -216,12 +235,12 @@ public class PlayerManagementService {
         Integer redCards, int pageNum, int pageSize
     ) {}
 
-    public record PlayerUpsert(String fullName, LocalDate birthDate, String residence, PlayerPosition position, String photoDataUrl) {}
+    public record PlayerUpsert(String fullName, LocalDate birthDate, String residence, PlayerPosition position, String photoDataUrl, boolean confirmNamesake) {}
 
     public record PlayerData(
         Long id, String fullName, Long currentTeamId, String currentTeamName,
         Long activeSeasonTeamId, String activeSeasonTeamName, Long activeSeasonId, String activeSeasonName,
-        String photoDataUrl, LocalDate birthDate, String residence, Long seasonId, boolean isGoalkeeper, PlayerPosition position,
+        String photoDataUrl, @JsonInclude(JsonInclude.Include.NON_NULL) LocalDate birthDate, @JsonInclude(JsonInclude.Include.NON_NULL) String residence, Long seasonId, boolean isGoalkeeper, PlayerPosition position,
         int goals, int yellowCards, int redCards, boolean active, Long createdByUserId, Long updatedByUserId,
         OffsetDateTime createdAt, OffsetDateTime updatedAt
     ) {}

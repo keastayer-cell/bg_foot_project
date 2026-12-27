@@ -5,11 +5,14 @@ import com.footballstats.backend.domain.RoleCode;
 import com.footballstats.backend.repository.RoleRepository;
 import com.footballstats.backend.repository.SeasonPlayoffTieRepository;
 import com.footballstats.backend.repository.SeasonTransferRequestRepository;
+import com.footballstats.backend.repository.TourMatchRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+
+import java.time.ZoneOffset;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +25,9 @@ class LocalDemoLeagueServiceTest {
 
     @Autowired
     private RoleRepository roleRepository;
+
+    @Autowired
+    private TourMatchRepository matchRepository;
 
     @Autowired
     private SeasonPlayoffTieRepository playoffTieRepository;
@@ -56,6 +62,12 @@ class LocalDemoLeagueServiceTest {
         var schedule = service.createSchedule(null);
         assertThat(schedule.stage()).isEqualTo("SCHEDULE");
         assertThat(schedule.counts().matches()).isEqualTo(90);
+        assertThat(matchRepository.findAllActiveDetailedBySeasonId(schedule.seasonId()))
+            .hasSize(90)
+            .allSatisfy(match -> {
+                var kickoff = match.getKickoffAt().withOffsetSameInstant(ZoneOffset.ofHours(3));
+                assertThat(kickoff.getHour()).isBetween(11, 18);
+            });
 
         var results = service.addResults(null);
         assertThat(results.stage()).isEqualTo("RESULTS");

@@ -84,7 +84,8 @@ public class CompetitionDisciplineService {
             if (event.getPlayer() == null || event.getTeam() == null) continue;
             if (event.getEventType() != MatchEventType.YELLOW_CARD && event.getEventType() != MatchEventType.RED_CARD && event.getEventType() != MatchEventType.SECOND_YELLOW_RED) continue;
             Cards item = cards.computeIfAbsent(event.getPlayer().getId(), ignored -> new Cards(event.getTeam().getId()));
-            if (event.getEventType() == MatchEventType.YELLOW_CARD) item.yellow++; else item.red++;
+            item.yellow += event.getEventType().cautions();
+            item.red += event.getEventType().dismissals();
         }
         for (var entry : cards.entrySet()) {
             Cards item = entry.getValue();

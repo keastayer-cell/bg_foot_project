@@ -144,11 +144,8 @@ public class SeasonDisciplineService {
                 event.getPlayer().getId(),
                 ignored -> new PlayerCardsInMatch(event.getTeam().getId())
             );
-            if (event.getEventType() == MatchEventType.YELLOW_CARD) {
-                cards.yellowCards += 1;
-            } else {
-                cards.redCards += 1;
-            }
+            cards.yellowCards += event.getEventType().cautions();
+            cards.redCards += event.getEventType().dismissals();
         }
 
         for (Map.Entry<Long, PlayerCardsInMatch> entry : cardsByPlayerId.entrySet()) {

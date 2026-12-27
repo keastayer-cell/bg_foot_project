@@ -94,7 +94,7 @@ class PlayerManagementServiceTest {
             LocalDate.of(2000, 1, 1),
             "Богородск",
             PlayerPosition.GOALKEEPER,
-            null
+            null, false
         ), 7L);
 
         assertThat(result.position()).isEqualTo(PlayerPosition.GOALKEEPER);

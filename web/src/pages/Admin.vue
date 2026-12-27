@@ -148,6 +148,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuth } from '../store/auth'
 import { createAdminSeasonsApi } from '../api/adminSeasons'
 import { createDemoLeagueApi } from '../api/demoLeague'
@@ -186,9 +187,10 @@ const { authorizedApiRequest, authorizedApiRequestRaw, hasRole } = useAuth()
 const adminSeasonsApi = createAdminSeasonsApi(authorizedApiRequest, authorizedApiRequestRaw)
 const demoLeagueApi = createDemoLeagueApi(authorizedApiRequest)
 const { confirmAction } = useConfirmDialog()
+const router = useRouter()
 const { activeTab, visibleTabGroups, selectAdminTab } = useAdminTabs({
   hasRole,
-  openExternal: (path) => window.open(path, '_blank', 'noopener,noreferrer'),
+  openExternal: (path) => window.open(router.resolve(path).href, '_blank', 'noopener,noreferrer'),
 })
 
 const seasonsList = ref([])

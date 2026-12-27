@@ -1,3 +1,4 @@
+import { detectRoundKey } from './useSeasonPlayoff'
 import { computed, reactive, ref, watch } from 'vue'
 import { createCompetitionsApi } from '../api/competitions'
 
@@ -167,7 +168,21 @@ export function useAdminTours({
   const canPublishSelectedTour = computed(() => {
     return Boolean(selectedTour.value) && !selectedTour.value.published && matches.value.length > 0
   })
-  function canScheduleRegularPair(firstTeamId, secondTeamId) {
+  const playoffTies = ref([])
+  const isPlayoff = computed(() => selectedTour.value?.stageType === 'PLAYOFF')
+  const roundTies = computed(() => playoffTies.value.filter(tie => tie.roundCode === detectRoundKey(selectedTour.value)))
+  function canSchedulePair(firstTeamId, secondTeamId) {
+    if (isPlayoff.value) {
+      return roundTies.value.some(tie => {
+        const home = Number(tie.homeTeamId)
+        const away = Number(tie.awayTeamId)
+        return home && away && !tie.winnerTeamId
+          && (Number(firstTeamId) === home && Number(secondTeamId) === away
+            || Number(firstTeamId) === away && Number(secondTeamId) === home)
+          && countHeadToHeadMeetings(matches.value, home, away) < tie.legCount
+          && (tie.matchIds?.length || 0) < tie.legCount
+      })
+    }
     if (!selectedSeason.value) return true
     const allowedMeetings = Math.max(Number(selectedSeason.value.roundsCount || 1), 1)
     return countHeadToHeadMeetings(
@@ -180,7 +195,7 @@ export function useAdminTours({
     if (!selectedSeason.value) return teams.value
     return teams.value.filter((homeTeam) => teams.value.some((awayTeam) => (
       Number(homeTeam.id) !== Number(awayTeam.id)
-      && canScheduleRegularPair(homeTeam.id, awayTeam.id)
+      && canSchedulePair(homeTeam.id, awayTeam.id)
     )))
   })
   const availableAwayTeams = computed(() => {
@@ -189,7 +204,7 @@ export function useAdminTours({
     return teams.value.filter((team) => {
       const awayTeamId = Number(team.id || 0)
       if (awayTeamId <= 0 || awayTeamId === homeTeamId) return false
-      return canScheduleRegularPair(homeTeamId, awayTeamId)
+      return canSchedulePair(homeTeamId, awayTeamId)
     })
   })
   const matchAvailabilityMessage = computed(() => {
@@ -198,6 +213,11 @@ export function useAdminTours({
       return 'Для создания матча в сезоне должно быть как минимум две команды.'
     }
     if (availableHomeTeams.value.length) return ''
+    if (isPlayoff.value) {
+      return roundTies.value.some(tie => !tie.homeTeamId || !tie.awayTeamId)
+        ? 'Участники определятся после завершения предыдущего раунда.'
+        : 'В этом раунде нет свободных пар для назначения матча.'
+    }
     const allowedMeetings = Math.max(Number(selectedSeason.value.roundsCount || 1), 1)
     return `Добавить ещё один матч регулярного этапа нельзя: каждая пара команд уже включена в календарь. Лимит сезона — ${allowedMeetings} круг(а).`
   })
@@ -214,6 +234,9 @@ export function useAdminTours({
     }
 
     const allowedMeetings = Math.max(Number(selectedSeason.value.roundsCount || 1), 1)
+    if (isPlayoff.value) {
+      return canSchedulePair(homeTeamId, awayTeamId) ? '' : 'Выберите команды из одной доступной пары плей-офф.'
+    }
     const existingMeetings = countHeadToHeadMeetings(seasonMatches.value, homeTeamId, awayTeamId)
     if (existingMeetings < allowedMeetings) return ''
 
@@ -544,10 +567,15 @@ export function useAdminTours({
     }
 
     try {
-      const payload = await request(`/api/tours/${selectedId.value}/matches?active_flag=1`, {
-        method: 'GET',
-      })
+      const tourId = selectedId.value
+      playoffTies.value = []
+      const [payload, overview] = await Promise.all([
+        request(`/api/tours/${tourId}/matches?active_flag=1`, { method: 'GET' }),
+        isPlayoff.value ? request(`/api/seasons/${seasonId.value}/overview`, { method: 'GET' }) : null,
+      ])
+      if (tourId !== selectedId.value) return
       matches.value = Array.isArray(payload) ? payload : []
+      playoffTies.value = overview?.playoffBracket?.ties || []
     } catch (error) {
       matches.value = []
       errorMessage.value = error.message || 'Не удалось загрузить матчи тура.'

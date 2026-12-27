@@ -1,3 +1,4 @@
+import { saveWithNamesakeCheck } from './saveWithNamesakeCheck'
 import { reactive, ref } from 'vue'
 
 export function useTeamRepPlayerForm({ api, onSaved }) {
@@ -46,13 +47,14 @@ export function useTeamRepPlayerForm({ api, onSaved }) {
 
     try {
       const wasEditing = Boolean(editingPlayerId.value)
-      await api.savePlayer(editingPlayerId.value, {
+      const playerId = editingPlayerId.value
+      if (!await saveWithNamesakeCheck(payload => api.savePlayer(playerId, payload), {
         fullName: playerForm.fullName,
         birthDate: playerForm.birthDate || null,
         residence: playerForm.residence || null,
         isGoalkeeper: Boolean(playerForm.isGoalkeeper),
         photoDataUrl: playerForm.photoDataUrl || null,
-      })
+      })) return
       closePlayerModal()
       await onSaved?.(wasEditing)
     } catch (error) {

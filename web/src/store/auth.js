@@ -174,7 +174,7 @@ async function refreshSession({ suppressErrors = false } = {}) {
     return refreshPromise
   }
 
-  refreshPromise = (async () => {
+  const rotate = async () => {
     try {
       const payload = await apiRequest('/api/auth/refresh', {
         method: 'POST',
@@ -184,15 +184,18 @@ async function refreshSession({ suppressErrors = false } = {}) {
       setPersistentSession(true)
       return payload
     } catch (error) {
-      await logout({ remote: true, suppressErrors: true })
+      if (isUnauthorizedError(error)) clearLocalAuthState()
       if (!suppressErrors) {
         throw error
       }
       return null
-    } finally {
-      refreshPromise = null
     }
-  })()
+  }
+
+  // Serialize cookie rotation across tabs. Each tab obtains its own in-memory access token.
+  refreshPromise = (globalThis.navigator?.locks
+    ? navigator.locks.request('bg-foot-refresh', rotate)
+    : rotate()).finally(() => { refreshPromise = null })
 
   return refreshPromise
 }
@@ -221,7 +224,8 @@ async function ensureSession({ forceRefresh = false } = {}) {
   try {
     await loadCurrentUser()
     return user.value
-  } catch {
+  } catch (error) {
+    if (!isUnauthorizedError(error)) throw error
     clearLocalAuthState()
     return null
   }

@@ -1,3 +1,4 @@
+import { allEndpoints } from '../src/data/apiExplorerCatalog.js'
 import { expect, test } from '@playwright/test'
 
 const admin = {
@@ -46,8 +47,11 @@ test('shows every backend endpoint with a visible test action', async ({ page })
   await page.goto('/api-explorer')
 
   await expect(page.getByRole('heading', { name: 'API Explorer' })).toBeVisible()
-  await expect(page.locator('.api-endpoint-row')).toHaveCount(97)
-  await expect(page.locator('.api-test-link')).toHaveCount(97)
+  await expect(page.locator('.api-endpoint-row')).toHaveCount(allEndpoints.length)
+  const links = page.locator('.api-test-link')
+  await expect(links).toHaveCount(allEndpoints.length)
+  const paths = await links.evaluateAll(items => items.map(link => link.pathname))
+  expect(paths.sort()).toEqual(allEndpoints.map(item => `/api-explorer/test/${item.key}`).sort())
 })
 
 test('filters endpoints and executes a GET request', async ({ page }) => {

@@ -16,7 +16,6 @@ import com.footballstats.backend.domain.RoleCode;
 import com.footballstats.backend.domain.Season;
 import com.footballstats.backend.domain.SeasonPlayer;
 import com.footballstats.backend.domain.SeasonPlayoffTie;
-import com.footballstats.backend.domain.SeasonPlayoffTieMatch;
 import com.footballstats.backend.domain.SeasonStatus;
 import com.footballstats.backend.domain.SeasonTransferRequest;
 import com.footballstats.backend.domain.SeasonTransferStatus;
@@ -36,7 +35,6 @@ import com.footballstats.backend.repository.PlayerTeamRepository;
 import com.footballstats.backend.repository.RefereeRepository;
 import com.footballstats.backend.repository.RoleRepository;
 import com.footballstats.backend.repository.SeasonPlayerRepository;
-import com.footballstats.backend.repository.SeasonPlayoffTieMatchRepository;
 import com.footballstats.backend.repository.SeasonPlayoffTieRepository;
 import com.footballstats.backend.repository.SeasonRepository;
 import com.footballstats.backend.repository.SeasonTransferRequestRepository;
@@ -121,7 +119,6 @@ public class LocalDemoLeagueService {
     private final MatchEventRepository matchEventRepository;
     private final SeasonTransferRequestRepository transferRequestRepository;
     private final SeasonPlayoffTieRepository playoffTieRepository;
-    private final SeasonPlayoffTieMatchRepository playoffTieMatchRepository;
     private final AppUserRepository appUserRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
@@ -150,7 +147,6 @@ public class LocalDemoLeagueService {
         MatchEventRepository matchEventRepository,
         SeasonTransferRequestRepository transferRequestRepository,
         SeasonPlayoffTieRepository playoffTieRepository,
-        SeasonPlayoffTieMatchRepository playoffTieMatchRepository,
         AppUserRepository appUserRepository,
         RoleRepository roleRepository,
         UserRoleRepository userRoleRepository,
@@ -178,7 +174,6 @@ public class LocalDemoLeagueService {
         this.matchEventRepository = matchEventRepository;
         this.transferRequestRepository = transferRequestRepository;
         this.playoffTieRepository = playoffTieRepository;
-        this.playoffTieMatchRepository = playoffTieMatchRepository;
         this.appUserRepository = appUserRepository;
         this.roleRepository = roleRepository;
         this.userRoleRepository = userRoleRepository;
@@ -273,10 +268,12 @@ public class LocalDemoLeagueService {
             throw new IllegalStateException("Структура сезона не совпадает с ожидаемыми 18 турами.");
         }
 
-        OffsetDateTime firstKickoff = LocalDate.now()
+        // Five 110-minute slots fit in one match day, from 11:00 to 18:20 Moscow time.
+        ZoneOffset moscow = ZoneOffset.ofHours(3);
+        OffsetDateTime firstKickoff = LocalDate.now(moscow)
             .plusDays(3)
-            .atTime(18, 30)
-            .atOffset(ZoneOffset.ofHours(3));
+            .atTime(11, 0)
+            .atOffset(moscow);
         for (int roundIndex = 0; roundIndex < pairings.size(); roundIndex += 1) {
             Tour tour = tours.get(roundIndex);
             List<TeamPair> round = pairings.get(roundIndex).matches();
@@ -818,14 +815,7 @@ public class LocalDemoLeagueService {
         OffsetDateTime kickoffAt,
         Long actorUserId
     ) {
-        TourMatch match = tourService.createMatch(tour.getId(), home.getId(), away.getId(), kickoffAt, actorUserId);
-        SeasonPlayoffTieMatch link = new SeasonPlayoffTieMatch();
-        link.setTie(tie);
-        link.setLegNumber(1);
-        link.setMatch(match);
-        link.setUpdatedAt(OffsetDateTime.now());
-        playoffTieMatchRepository.save(link);
-        return match;
+        return tourService.createMatch(tour.getId(), home.getId(), away.getId(), kickoffAt, actorUserId);
     }
 
     private void completeProtocol(

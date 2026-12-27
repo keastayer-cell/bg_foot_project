@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="notification-center">
+  <div ref="root" class="notification-center" @keydown.esc="open && closePanel()">
     <button
       class="notification-bell"
       :class="{ 'has-unread': badgeCount > 0, 'is-open': open }"
@@ -24,7 +24,10 @@
           <small>{{ counterLabel }}</small>
         </div>
         <button v-if="!selectedItem && isAuthenticated && unreadCount" type="button" @click="markAllRead">Прочитать все</button>
-        <button v-else-if="selectedItem" class="notification-close" type="button" @click="open = false">Закрыть</button>
+        <button v-if="desktop || selectedItem" class="notification-close" type="button" aria-label="Закрыть" @click="closePanel">
+          <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
+          <template v-else>Закрыть</template>
+        </button>
       </header>
 
       <template v-if="selectedItem">
@@ -87,17 +90,18 @@
                 <strong>{{ item.title }}</strong>
                 <span>{{ item.summary || plainText(item.body) }}</span>
               </span>
-              <span class="notification-view">Просмотр →</span>
+              <svg v-if="desktop" class="notice-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>
+              <span v-else class="notification-view">Просмотр →</span>
             </button>
           </article>
         </div>
 
         <footer v-if="totalElements" class="notification-popover-footer">
           <span>{{ pageStart }}–{{ pageEnd }} из {{ totalElements }}</span>
-          <div class="notification-pagination">
-            <button type="button" :disabled="pageNumber === 0 || loading" @click="changePage(pageNumber - 1)">←</button>
+          <div class="notification-pagination" v-if="!desktop || totalPages > 1">
+            <button type="button" aria-label="Предыдущая страница" :disabled="pageNumber === 0 || loading" @click="changePage(pageNumber - 1)">←</button>
             <span>{{ pageNumber + 1 }} / {{ Math.max(totalPages, 1) }}</span>
-            <button type="button" :disabled="pageNumber + 1 >= totalPages || loading" @click="changePage(pageNumber + 1)">→</button>
+            <button type="button" aria-label="Следующая страница" :disabled="pageNumber + 1 >= totalPages || loading" @click="changePage(pageNumber + 1)">→</button>
           </div>
           <button type="button" :disabled="loading" @click="reloadNotifications">Обновить</button>
         </footer>
@@ -107,7 +111,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { createNotificationsApi } from '../api/notifications'
 import { useAuth } from '../store/auth'
@@ -119,6 +123,7 @@ const { authorizedApiRequest, optionalAuthApiRequest, isAuthenticated } = useAut
 const notificationsApi = createNotificationsApi(authorizedApiRequest)
 const publicNotificationsApi = createNotificationsApi(optionalAuthApiRequest)
 const router = useRouter()
+const desktop = inject('tribuneDesktop', false)
 const root = ref(null)
 const open = ref(false)
 const loading = ref(false)
@@ -174,6 +179,21 @@ onBeforeUnmount(() => {
   stopPolling()
   document.removeEventListener('click', closeOnOutsideClick)
   window.removeEventListener('focus', refreshBadgeCountIfStale)
+})
+
+function closePanel() {
+  open.value = false
+  root.value?.querySelector('.notification-bell')?.focus()
+}
+
+watch(selectedItem, async (current, previous) => {
+  if (!open.value || !desktop.value || Boolean(current) === Boolean(previous)) return
+  await nextTick()
+  const index = items.value.findIndex(item => item.id === previous?.id)
+  const target = current
+    ? root.value?.querySelector('.notification-back')
+    : root.value?.querySelectorAll('.notification-item-main')[Math.max(0, index)]
+  target?.focus({ preventScroll: true })
 })
 
 async function toggle() {

@@ -12,7 +12,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void allowsLoginRequestsUpToLimitAndBlocksNextAttempt() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper());
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper(), new ClientAddress(""));
 
         for (int index = 0; index < 10; index += 1) {
             MockHttpServletResponse response = execute(filter, "/api/auth/login");
@@ -27,7 +27,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void ignoresNonAuthPostRequests() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper());
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper(), new ClientAddress(""));
 
         MockHttpServletResponse response = execute(filter, "/api/teams");
 
@@ -36,7 +36,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void limitsPublicPasswordResetRequests() throws Exception {
-        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper());
+        AuthRateLimitFilter filter = new AuthRateLimitFilter(new ObjectMapper(), new ClientAddress(""));
 
         for (int index = 0; index < 5; index += 1) {
             assertThat(execute(filter, "/api/auth/password-reset/request").getStatus()).isEqualTo(200);
@@ -53,5 +53,21 @@ class AuthRateLimitFilterTest {
         filter.doFilter(request, response, new MockFilterChain());
 
         return response;
+    }
+
+    @Test
+    void separatesClientsOnlyBehindConfiguredProxy() throws Exception {
+        var addresses = new ClientAddress("192.0.2.1");
+        var filter = new AuthRateLimitFilter(new ObjectMapper(), addresses);
+        for (int i = 0; i < 12; i++) {
+            var request = new MockHttpServletRequest("POST", "/api/auth/login");
+            request.setRemoteAddr("192.0.2.1");
+            request.addHeader("X-Real-IP", i == 11 ? "198.51.100.2" : "198.51.100.1");
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, new MockFilterChain());
+            assertThat(response.getStatus()).isEqualTo(i == 10 ? 429 : 200);
+            request.setRemoteAddr("192.0.2.2");
+            assertThat(addresses.resolve(request)).isEqualTo("192.0.2.2");
+        }
     }
 }

@@ -36,3 +36,7 @@ mvn -f app/pom.xml clean package
 - backend и mailer читают единый корневой `.env`
 - секреты и server layout описаны в `docs/Рефакторинг 28.07.2026/secrets-management.md`
 - если меняется API, нужно синхронизировать API Explorer во frontend
+
+### Адрес клиента за reverse proxy
+
+По умолчанию лимит авторизации и журнал сессий используют адрес TCP-соединения. Для nginx укажите в APP_TRUSTED_PROXY_IPS точные IP доверенных узлов через запятую, как их видит backend. В location для API обязательно задайте `proxy_set_header X-Real-IP $remote_addr;`. Закройте внешний доступ к порту backend в обход nginx. Не добавляйте общий адрес NAT, через который возможен прямой доступ к приложению. Не включайте автоматическую обработку forwarded-заголовков в контейнере сервлетов. Старый флаг APP_TRUST_FORWARD_HEADERS больше не используется.

@@ -31,7 +31,7 @@ test('hall of fame shows podium, automatic scorer and a responsive symbolic team
   })
 
   await page.goto('/hall-of-fame')
-  await expect(page.getByRole('heading', { name: 'Зал славы' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Зал славы', level: 1, exact: true })).toBeVisible()
   await expect(page.getByText('Атлетик Богородск', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Лучший бомбардир', { exact: true })).toBeVisible()
   await expect(page.locator('.hall-award-stat')).toContainText('9')

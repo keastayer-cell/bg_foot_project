@@ -1,0 +1,106 @@
+/* Account and session controls */
+.variant-4 .app-shell .auth-modal :is(.auth-field-label, label, .auth-forgot-description) { color: var(--ink); }
+.variant-4 .app-shell .auth-modal :is(.auth-actions-note, .auth-modal-kicker) { color: var(--muted); }
+.variant-4 .app-shell .auth-modal .auth-forgot-link { color: var(--brand); text-decoration: underline; }
+.variant-4 .auth-modal .auth-tabs-shell { padding: 0; border: 0; border-radius: 0; background: var(--bg); }
+.variant-4 .app-shell .auth-modal .auth-tabs .auth-tab-btn {
+  border-radius: 0; border: 0; box-shadow: none; background: none; color: var(--ink);
+}
+.variant-4 .app-shell .auth-modal .auth-tabs .auth-tab-active { background: var(--gold); }
+.variant-4 .app-shell .auth-modal .auth-tabs .auth-tab-btn:hover { background: var(--ink); color: white; }
+.variant-4 .app-shell .reset-password-kicker { color: var(--muted); }
+.variant-4 .content-wrap .reset-password-card, .variant-4[data-page=not-found] .section-wrap .account-state {
+  max-width: 640px; margin: 60px auto; padding: 36px;
+  border-top: 6px solid var(--gold); display: grid; justify-items: start; gap: 16px;
+}
+.variant-4[data-page=not-found] .account-state h1 { font: var(--display); text-transform: uppercase; }
+.variant-4 .content-wrap .account-page { max-width: none; }
+.variant-4 .account-page .account-avatar { width: 84px; font-size: 2rem; }
+.variant-4 .account-page .account-role-chip { color: white; border-radius: 3px; background: transparent; border: 1px solid #858b99; }
+.variant-4 .account-page .account-navigation {
+  background: white; border: 0; padding: 0; gap: 0; border-radius: 0;
+}
+.variant-4 .account-page .account-navigation button {
+  color: var(--ink); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 16px;
+}
+.variant-4 .account-page .account-navigation button small { font-size: .82rem; color: var(--muted); }
+.variant-4 .account-page .account-navigation button:hover { background: var(--accent-bg); }
+.variant-4 .account-page .account-navigation button.is-active { color: white; background: var(--night); box-shadow: inset 5px 0 var(--gold); }
+.variant-4 .account-page .account-navigation button.is-active small { color: #d3d9e6; }
+.variant-4 .account-page .account-panel-head { border-bottom: 2px solid var(--ink); padding-bottom: 15px; }
+.variant-4 .account-page .account-panel :is(label,.notification-setting-row strong,.account-access-item strong) { color: var(--ink); }
+.variant-4 .account-page :is(.notification-setting-row, .account-team, .account-access-item, .account-favorites > div) {
+  color: var(--ink); border-radius: 0; border-color: var(--line); background: white;
+}
+.variant-4 .account-page :is(.account-access-item p, .notification-setting-row small) { color: var(--muted); font-size: .85rem; }
+.variant-4 .account-page .notification-setting-head { color: var(--ink); background: var(--bg); }
+.variant-4 .account-page .account-danger { border-left: 4px solid var(--danger); }
+
+/* Team and season operations */
+.variant-4 .app-shell :is(.team-rep-page,.review-page) { max-width: none; }
+.variant-4 .section-wrap :is(.team-rep-profile-card,.review-header-card,.transfer-page-header) {
+  color: white; background: var(--night); border-left: 6px solid var(--gold); --muted: #d3d8e3;
+  padding: var(--space); border-radius: 0;
+}
+.variant-4 .section-wrap :is(.team-rep-profile-card,.review-header-card,.transfer-page-header) .section-title {
+  color: white; font: 600 1.85rem/1.2 var(--headline); text-transform: uppercase;
+}
+.variant-4 .section-wrap :is(.team-rep-card-head,.review-header,.transfer-page-header) .actions-row {
+  display: flex; flex-wrap: wrap; flex: 0 1 auto; align-items: center; gap: 10px; margin: 0;
+}
+.variant-4 .section-wrap :is(.team-rep-card-head,.review-header,.transfer-page-header) { align-items: center; }
+.variant-4 .section-wrap :is(.team-rep-card-head,.review-header,.transfer-page-header) .btn-ghost { flex-shrink: 0; }
+.variant-4 .app-shell .review-page .review-header select { width: 240px; }
+.variant-4 .app-shell .team-rep-page :is(.team-rep-label,.transfer-page-header .admin-panel-kicker) { color: var(--gold); }
+.variant-4 .team-rep-page .team-rep-profile-grid .team-rep-value { color: white; }
+.variant-4 .team-rep-page :is(.team-rep-player-item, .incoming-transfer-item,.team-rep-review-note),
+.variant-4 .review-page :is(.review-queue-row, .review-player-row) {
+  color: var(--ink); background: var(--bg); border-radius: 0; border: 0; border-bottom: 1px solid var(--line);
+}
+.variant-4 .section-wrap :is(.team-rep-season-chip,.review-status-chip) {
+  background: var(--accent-bg); border: 1px solid #e8cf81; border-radius: 2px; color: var(--ink); font-size: .84rem;
+}
+.variant-4 .app-shell .team-rep-transfers-page .transfer-control-card {
+  background: white; border: 0; border-radius: 0; padding: 0; box-shadow: none;
+}
+.variant-4 .app-shell .team-rep-transfers-page .transfer-page-header { background: var(--night); border-radius: 0; }
+.variant-4 .app-shell .team-rep-transfers-page .transfer-context-card { background: white; border: 0; }
+.variant-4 .app-shell .team-rep-transfers-page .transfer-window-state {
+  color: var(--ink); background: var(--bg); border: 0; border-radius: 3px;
+}
+.variant-4 .app-shell .team-rep-transfers-page .transfer-window-state strong { color: var(--ink); }
+.variant-4 .app-shell .team-rep-transfers-page .transfer-window-state.is-open strong { color: var(--success); }
+.variant-4 .app-shell .team-rep-transfers-page .transfer-window-state :is(small,span) { color: var(--muted); }
+.variant-4 .app-shell .team-rep-transfers-page .transfer-journal-card { background: white; box-shadow: none; border: 0; border-radius: 0; }
+.variant-4 .team-rep-transfers-page .transfer-journal .transfer-journal-columns { color: white; background: var(--night); border-radius: 0; }
+.variant-4 .team-rep-transfers-page .transfer-journal .transfer-journal-row {
+  background: white; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+}
+.variant-4 .team-rep-page .transfer-journal-row :is(strong,b) { color: var(--ink); }
+.variant-4 .team-rep-page .transfer-journal-row :is(small,time) { color: var(--muted); }
+.variant-4 .team-rep-page .transfer-journal-heading .admin-step-count { color: var(--ink); background: var(--gold); }
+.variant-4 .team-rep-page .transfer-row-actions .transfer-decision {
+  color: var(--danger); border-color: var(--danger); background: white; border-radius: 3px; min-height: 44px;
+}
+.variant-4 .team-rep-page .transfer-row-actions .transfer-decision-approve { border-color: var(--success); color: var(--success); }
+.variant-4 .team-rep-page .transfer-row-actions .transfer-decision:hover { background: var(--ink); color: white; }
+.variant-4 .team-rep-page .team-rep-season-chip.team-rep-season-chip-open { color: var(--success); background: #d7f1e5; border-color: #b7dccc; }
+.variant-4 .team-rep-page .team-rep-season-chip.team-rep-season-chip-closed { color: var(--danger); background: #ffe3e6; border-color: #f0c3c6; }
+.variant-4 .team-rep-page .team-rep-season-chip.team-rep-season-chip-muted { color: var(--muted); background: var(--bg); border-color: var(--line); }
+
+@media (min-width: 1025px) {
+  .variant-4 .app-shell .section-wrap.team-rep-page > .card {
+    border-radius: 14px; padding: 24px;
+  }
+  .variant-4 .app-shell .team-rep-page .team-rep-card-head { gap: 16px; margin-bottom: 16px; }
+  .variant-4 .app-shell .team-rep-page .team-rep-card-head .section-title { margin: 0; }
+  .variant-4 .app-shell .team-rep-page .card :is(.btn-primary, .btn-ghost, .btn-danger) {
+    border-radius: 8px; min-height: 40px; padding-inline: 16px;
+  }
+  .variant-4 .app-shell .team-rep-page .team-rep-profile-grid {
+    padding-top: 16px; border-top: 1px solid #464b58;
+  }
+  .variant-4 .app-shell .team-rep-page .team-rep-history-card :is(.team-rep-player-item, .team-rep-review-note) {
+    border-radius: 10px;
+  }
+}

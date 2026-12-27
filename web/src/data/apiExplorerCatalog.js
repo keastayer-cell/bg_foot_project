@@ -420,6 +420,17 @@ export const endpointGroups = [
         ],
       },
       {
+        key: 'playoff-penalties',
+        title: 'Сохранить серию пенальти',
+        method: 'POST',
+        path: '/api/seasons/{seasonId}/playoff/ties/{tieId}/winner',
+        description: 'Определяет победителя после ничьей по сумме подтверждённых матчей пары.',
+        access: 'SUPER_ADMIN / REFEREE',
+        auth: true,
+        pathParams: [{ name: 'seasonId' }, { name: 'tieId' }],
+        bodyExample: { homePenaltyScore: 5, awayPenaltyScore: 4 },
+      },
+      {
         key: 'season-complete-regular',
         title: 'Завершить регулярный этап',
         method: 'POST',

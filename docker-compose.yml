@@ -23,6 +23,7 @@ services:
       - .env
     environment:
       APP_PORT: 8080
+      APP_TRUSTED_PROXY_IPS: ${APP_TRUSTED_PROXY_IPS:-}
       DB_HOST: postgres
       DB_PORT: 5432
       MAILER_TRIGGER_URL: http://mailer:8090/internal/notifications/process

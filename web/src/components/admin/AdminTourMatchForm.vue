@@ -12,7 +12,7 @@
     <div v-if="availabilityMessage" class="tour-match-unavailable">
       <span class="tour-match-unavailable-mark">✓</span>
       <div>
-        <strong>Календарь сезона уже сформирован</strong>
+        <strong>{{ tour.stageType === 'PLAYOFF' ? 'Матчи раунда' : 'Календарь сезона уже сформирован' }}</strong>
         <p>{{ availabilityMessage }}</p>
       </div>
     </div>

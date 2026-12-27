@@ -1,6 +1,13 @@
 <template>
   <section class="section-wrap teams-page catalog-page">
-    <PublicCatalogHeader title="Команды" description="Участники лиги и составы команд." :count="!loading && !errorText ? teams.length : null" count-label="команд" />
+    <ClubDirectory
+      v-if="desktop"
+      v-model="search"
+      :teams="teams"
+      :matches="filteredTeams"
+      :busy="loading || Boolean(errorText)"
+    />
+    <PublicCatalogHeader v-else title="Команды" description="Участники лиги и составы команд." :count="!loading && !errorText ? teams.length : null" count-label="команд" />
 
     <div class="card" v-if="loading">
       <p class="muted">Загружаем список команд...</p>
@@ -15,7 +22,7 @@
       @action="loadTeams"
     />
 
-    <div class="catalog-toolbar" v-else>
+    <div class="catalog-toolbar" v-else-if="!desktop">
       <label class="catalog-search"><span>Поиск команды</span>
       <input
         v-model.trim="search"
@@ -29,12 +36,12 @@
       </button>
     </div>
 
-    <div class="catalog-results-meta" v-if="!loading && !errorText && teams.length">
+    <div class="catalog-results-meta" v-if="!desktop && !loading && !errorText && teams.length">
       <span class="muted">Команды лиги</span>
       <span class="muted" v-if="search.trim()">Найдено: {{ filteredTeams.length }}</span>
     </div>
 
-    <div class="catalog-surface" v-if="!loading && !errorText && filteredTeams.length">
+    <div class="catalog-surface" v-if="!desktop && !loading && !errorText && filteredTeams.length">
       <div class="teams-list">
         <RouterLink
           v-for="team in filteredTeams"
@@ -43,7 +50,8 @@
           :to="teamProfileLocation(team)"
         >
           <div class="teams-row-main">
-            <div class="teams-logo-shell" :class="{ 'is-empty': !team.logoDataUrl }">
+            <component v-if="clubMark" :is="clubMark" :id="team.id" :name="team.name" :logo="team.logoDataUrl" />
+            <div v-else class="teams-logo-shell" :class="{ 'is-empty': !team.logoDataUrl }">
               <img v-if="team.logoDataUrl" :src="team.logoDataUrl" :alt="`Эмблема ${team.name}`" class="teams-logo" />
               <span v-else>{{ teamInitials(team.name) }}</span>
             </div>
@@ -70,14 +78,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { inject, computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import ClubDirectory from '../tribune/ClubDirectory.vue'
 import UiState from '../components/UiState.vue'
 import PublicCatalogHeader from '../components/PublicCatalogHeader.vue'
 import { useAuth } from '../store/auth'
 import { createCatalogApi } from '../api/catalog'
 import { teamProfileLocation } from '../utils/publicUrls'
 
+const desktop = inject('tribuneDesktop', false)
+const clubMark = inject('clubMark', null)
 const { optionalAuthApiRequest } = useAuth()
 const catalogApi = createCatalogApi(optionalAuthApiRequest)
 
@@ -104,6 +115,7 @@ async function loadTeams() {
         id: item.id,
         name: item.name || 'Без названия',
         logoDataUrl: item.logoDataUrl || '',
+        city: item.city?.trim() || '',
       }))
       .sort((left, right) => left.name.localeCompare(right.name, 'ru', { sensitivity: 'base' }))
   } catch (error) {

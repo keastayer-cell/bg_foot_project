@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 
-function detectRoundKey(tour) {
+export function detectRoundKey(tour) {
   const title = String(tour?.name || '').toLowerCase()
 
   if (/треть|3\s*мест|бронз/.test(title)) return 'THIRD_PLACE'
@@ -236,7 +236,8 @@ export function useSeasonPlayoff({ bracket, season, tours, teamPositionMap }) {
         awayTeamName: participantLabel(tie, 'away', round.key),
         homeScoreLabel: Number.isInteger(tie.aggregateHomeScore) ? String(tie.aggregateHomeScore) : '—',
         awayScoreLabel: Number.isInteger(tie.aggregateAwayScore) ? String(tie.aggregateAwayScore) : '—',
-        statusLabel: '',
+        statusLabel: tie.status === 'AWAITING_PENALTIES' ? 'Ожидаются пенальти'
+          : Number.isInteger(tie.homePenaltyScore) ? `Пенальти ${tie.homePenaltyScore}:${tie.awayPenaltyScore}` : '',
         tourLabel: '',
       }))
     }

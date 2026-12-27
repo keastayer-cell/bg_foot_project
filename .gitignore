@@ -32,3 +32,6 @@ test_utf8_mail.jsh
 /output/
 /tmp/
 *.code-workspace
+
+# Local editor recovery files
+*.swp

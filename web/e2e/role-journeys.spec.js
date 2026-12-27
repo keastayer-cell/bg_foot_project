@@ -1,3 +1,4 @@
+import { allEndpoints } from '../src/data/apiExplorerCatalog.js'
 import { expect, test } from '@playwright/test'
 
 const users = {
@@ -160,15 +161,21 @@ async function mockProductBackend(page, role = null) {
     if (path === '/api/auth/me' && user) {
       return json(route, user)
     }
-    if (path === '/api/admin/access/me' && user) {
+    if ((path === '/api/admin/access/me' || path === '/api/account') && user) {
       return json(route, {
-        roles: user.roles,
+        ...user,
         teamScopes: role === 'TEAM_REP'
           ? [{ teamId: 20, teamName: 'Альфа', canEditRoster: true, canEditApplication: true }]
           : [],
       })
     }
 
+    if (path === '/api/account/favorites' || path === '/api/account/notification-settings') {
+      return json(route, [])
+    }
+    if (path === '/api/seasons/1/competitions') {
+      return json(route, [{ id: 1, seasonId: 1, name: 'Чемпионат', type: 'CHAMPIONSHIP' }])
+    }
     if (path === '/api/seasons') {
       return json(route, [activeSeason])
     }
@@ -373,13 +380,19 @@ test('болельщик: сезон → тур → матч → информа�
   await page.goto('/')
 
   await expect(page.getByRole('combobox', { name: 'Сезон' })).toHaveValue('1')
-  await expect(page.locator('.standings-table-desktop')).toContainText('Альфа')
+  await expect(page.getByRole('table', { name: 'Таблица сезона' })).toContainText('Альфа')
 
   await expect(page.getByLabel('Выбрать тур')).toHaveValue('11')
+  if (page.viewportSize().width > 1000) {
+    const single = page.locator('.single-game .match-pair')
+    await single.hover()
+    await expect(single).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(single.locator('.match-result time')).toHaveCSS('text-decoration-line', 'underline')
+  }
   await page.getByRole('link', { name: /Альфа.*Бета/ }).click()
   await expect(page).toHaveURL(/\/matches\/101$/)
-  await expect(page.getByRole('heading', { name: 'Альфа', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Бета', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Альфа', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Бета', exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'О лиге' }).click()
   await expect(page.getByRole('heading', { name: 'Ответственные лица' })).toBeVisible()
@@ -390,7 +403,9 @@ test('представитель команды: кабинет → сезонн
   await restoreSession(page, 'TEAM_REP')
   await page.goto('/')
 
-  await page.getByRole('button', { name: 'Представитель команды "Альфа"' }).click()
+  await page.getByRole('button', { name: /Анна Представитель.*Альфа/ }).click()
+  await page.getByRole('button', { name: /Роли и команды/ }).click()
+  await page.getByRole('link', { name: 'Кабинет команды' }).click()
   await expect(page).toHaveURL(/\/team-rep-dashboard$/)
   await expect(page.getByRole('heading', { name: 'Кабинет сезонных заявок команды' })).toBeVisible()
 
@@ -402,8 +417,8 @@ test('представитель команды: кабинет → сезонн
   await page.getByRole('button', { name: 'Трансферы' }).click()
   await expect(page).toHaveURL(/\/team-rep-transfers$/)
   await page.getByLabel('Выберите сезон').selectOption('1')
-  await expect(page.locator('.transfer-context-metrics').getByText('Открыто', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Журнал трансферов' })).toBeVisible()
+  await expect(page.getByText('Окно открыто', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Заявки и история' })).toBeVisible()
   await expect(page.getByText('Иван Соколов')).toBeVisible()
   await expect(page.getByText('Трансфер одобрен')).toBeVisible()
   await expect(page.getByText('Трансфер отклонен')).toBeVisible()
@@ -444,10 +459,32 @@ test('супер-админ: управление доступом → API Explo
   await page.locator('.access-results-field select').selectOption('user@example.com')
   await page.getByRole('button', { name: 'Открыть', exact: true }).click()
   await expect(page.getByText('Пользователь Лиги', { exact: true })).toBeVisible()
-  await expect(page.locator('.admin-role-badge', { hasText: 'USER' })).toBeVisible()
+  await expect(page.locator('strong', { hasText: /^Пользователь$/ })).toBeVisible()
 
   await page.getByRole('link', { name: 'API Explorer' }).click()
   await expect(page).toHaveURL(/\/api-explorer$/)
   await expect(page.getByRole('heading', { name: 'API Explorer' })).toBeVisible()
-  await expect(page.locator('.api-endpoint-row')).toHaveCount(97)
+  await expect(page.locator('.api-endpoint-row')).toHaveCount(allEndpoints.length)
+})
+
+test('вторая ЖК автоматически показывает удаление, исправление возвращает поле прямой КК', async ({ page }) => {
+  await restoreSession(page, 'REFEREE')
+  await page.goto('/matches/101')
+  const player = page.locator('.lineup-item').filter({ hasText: 'Алексей Первый' })
+  const yellow = player.getByLabel('Желтые карточки')
+  const red = player.getByLabel('Красные карточки')
+  await expect(yellow).toHaveAttribute('max', '2')
+  await expect(red).toHaveAttribute('max', '1')
+  await yellow.fill('2')
+  await expect(player.getByRole('img', { name: 'Удаление за вторую ЖК' })).toBeVisible()
+  await expect(red).toHaveCount(0)
+  await yellow.fill('1')
+  await expect(red).toHaveValue('0')
+  await red.fill('1')
+  await expect(yellow).toHaveAttribute('max', '1')
+  await red.fill('0')
+  await yellow.fill('2')
+  const save = page.waitForRequest(req => req.url().endsWith('/matches/101/protocol') && req.method() === 'PUT')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  expect((await save).postDataJSON().playerStats[0]).toMatchObject({ playerId: 201, yellowCards: 2, redCards: 0 })
 })

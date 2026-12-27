@@ -35,7 +35,7 @@ public class DisciplineSnapshotService {
             """, competitionId, competitionId);
         var cards = jdbc.queryForList("""
             SELECT e.match_id,e.player_id,e.team_id,
-                   COUNT(*) FILTER (WHERE e.event_type='YELLOW_CARD') AS yellow,
+                   COUNT(*) FILTER (WHERE e.event_type IN ('YELLOW_CARD','SECOND_YELLOW_RED')) AS yellow,
                    COUNT(*) FILTER (WHERE e.event_type IN ('RED_CARD','SECOND_YELLOW_RED')) AS red
             FROM work.w_match_event e JOIN work.w_tour_match m ON m.id=e.match_id
             JOIN work.w_tour t ON t.id=m.tour_id
@@ -44,10 +44,14 @@ public class DisciplineSnapshotService {
             GROUP BY e.match_id,e.player_id,e.team_id
             """, competitionId, competitionId);
         var decisions = jdbc.queryForList("""
-            SELECT competition_id,player_id,team_id,new_remaining_matches,reason,created_at,id
+            SELECT competition_id,player_id,team_id,new_remaining_matches,reason,created_at,id,NULL::bigint AS from_team_id
             FROM work.w_discipline_adjustment WHERE (?::bigint IS NULL OR competition_id=?)
+            UNION ALL
+            SELECT c.id, tr.player_id, tr.to_team_id, NULL, NULL, tr.processed_at, tr.id, tr.from_team_id
+            FROM work.w_season_transfer_request tr JOIN work.w_competition c ON c.season_id=tr.season_id
+            WHERE tr.status='APPROVED' AND tr.processed_at IS NOT NULL AND (?::bigint IS NULL OR c.id=?)
             ORDER BY created_at,id
-            """, competitionId, competitionId);
+            """, competitionId, competitionId, competitionId, competitionId);
         if (beforeMatchId != null) {
             var target = jdbc.queryForMap("SELECT kickoff_at,id FROM work.w_tour_match WHERE id=?", beforeMatchId);
             var cutoff = time(target.get("kickoff_at"));
@@ -62,6 +66,7 @@ public class DisciplineSnapshotService {
               SELECT e.player_id,e.team_id FROM work.w_match_event e JOIN work.w_tour_match m ON m.id=e.match_id
               JOIN work.w_tour tour ON tour.id=m.tour_id WHERE (?::bigint IS NULL OR tour.competition_id=?)
               UNION SELECT player_id,team_id FROM work.w_discipline_adjustment WHERE (?::bigint IS NULL OR competition_id=?)
+              UNION SELECT player_id,to_team_id FROM work.w_season_transfer_request WHERE status='APPROVED'
             )
             """, competitionId, competitionId, competitionId, competitionId);
         var states = replay(matches, cards, decisions);
@@ -119,6 +124,13 @@ public class DisciplineSnapshotService {
     }
     private static void applyDecision(Map<String,State> states,Map<String,Object> decision) {
         long competition=number(decision,"competition_id"),player=number(decision,"player_id");
+        if (decision.get("from_team_id") != null) {
+            State existing = states.get(competition + ":" + player);
+            if (existing != null && existing.team == number(decision, "from_team_id")) {
+                existing.team = number(decision, "team_id");
+            }
+            return;
+        }
         State state=states.computeIfAbsent(competition+":"+player,k -> new State(competition,player));
         state.team=number(decision,"team_id"); state.remaining=(int)number(decision,"new_remaining_matches"); state.reason=String.valueOf(decision.get("reason"));
     }
