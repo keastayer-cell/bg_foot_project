@@ -57,6 +57,9 @@ public class SeasonTransferRequest {
     @Column(name = "requested_at", nullable = false)
     private OffsetDateTime requestedAt = OffsetDateTime.now();
 
+    @Column(name = "approved_at")
+    private OffsetDateTime approvedAt;
+
     @Column(name = "processed_at")
     private OffsetDateTime processedAt;
 
@@ -142,6 +145,14 @@ public class SeasonTransferRequest {
 
     public void setRequestedAt(OffsetDateTime requestedAt) {
         this.requestedAt = requestedAt;
+    }
+
+    public OffsetDateTime getApprovedAt() {
+        return approvedAt;
+    }
+
+    public void setApprovedAt(OffsetDateTime approvedAt) {
+        this.approvedAt = approvedAt;
     }
 
     public OffsetDateTime getProcessedAt() {

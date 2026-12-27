@@ -167,7 +167,7 @@ public class SeasonApplicationService {
             .map(item -> item.getPlayer().getId())
             .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
         long requestedSize = ids.stream().filter(id -> !existingIds.contains(id)).count();
-        seasonPlayerService.validateSeasonRosterCapacity(season, context.teamId(), requestedSize, null);
+        seasonPlayerService.validateFinalRosterSize(season, existingIds.size() + requestedSize);
 
         for (Long playerId : ids) {
             boolean alreadyInRoster = playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(playerId, context.teamId()).isPresent();

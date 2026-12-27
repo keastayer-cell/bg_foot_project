@@ -16,6 +16,20 @@ class DisciplineSnapshotServiceTest {
         assertThat(DisciplineSnapshotService.replay(games,cards,List.of(transfer)).get("1:7").remaining).isZero();
     }
 
+    @Test void returningDoesNotRestoreMatchesAlreadyServedInBothClubs() {
+        Map<String,Object> move = Map.of("competition_id",1L,"player_id",7L,"from_team_id",1L,
+            "team_id",3L,"created_at",OffsetDateTime.parse("2026-09-02T18:00:00Z"));
+        Map<String,Object> revoke = Map.of("competition_id",1L,"player_id",7L,"from_team_id",3L,
+            "team_id",1L,"created_at",OffsetDateTime.parse("2026-09-04T18:00:00Z"));
+        var games = List.of(match(1,1,1,2),match(2,1,1,4),match(3,1,3,4),match(4,1,3,2));
+        var first = new HashMap<>(games.getFirst());
+        first.put("red_length",3);
+        var state = DisciplineSnapshotService.replay(List.of(first,games.get(1),games.get(2),games.get(3)),
+            List.of(card(1,0,1)),List.of(move,revoke)).get("1:7");
+        assertThat(state.team).isEqualTo(1L);
+        assertThat(state.remaining).isZero();
+    }
+
     private Map<String,Object> match(long id,long competition,long home,long away) {
         return Map.of("id",id,"competition_id",competition,"home_team_id",home,"away_team_id",away,
             "kickoff_at",OffsetDateTime.parse("2026-09-"+String.format("%02d",id)+"T12:00:00Z"),

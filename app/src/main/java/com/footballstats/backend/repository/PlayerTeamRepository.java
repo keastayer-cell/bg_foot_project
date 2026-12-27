@@ -39,6 +39,8 @@ public interface PlayerTeamRepository extends JpaRepository<PlayerTeam, Long> {
     List<PlayerTeam> findHistoryByPlayerId(@Param("playerId") Long playerId);
 
     /** Текущая активная привязка игрока к команде (если есть). */
+    Optional<PlayerTeam> findByPlayer_IdAndTeam_IdAndValidFrom(Long playerId, Long teamId, java.time.LocalDate validFrom);
+
     Optional<PlayerTeam> findByPlayer_IdAndTeam_IdAndActiveTrue(Long playerId, Long teamId);
 
     /** Все активные привязки игрока (может быть в нескольких командах одновременно не предусмотрено, но безопасно). */

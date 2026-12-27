@@ -26,6 +26,8 @@ public interface SeasonApplicationPlayerRepository extends JpaRepository<SeasonA
         """)
     List<ApplicationPlayerCount> countByApplicationIds(Collection<Long> applicationIds);
 
+    java.util.Optional<SeasonApplicationPlayer> findByApplication_IdAndPlayer_Id(Long applicationId, Long playerId);
+
     void deleteByApplication_Id(Long applicationId);
 
     interface ApplicationPlayerCount {

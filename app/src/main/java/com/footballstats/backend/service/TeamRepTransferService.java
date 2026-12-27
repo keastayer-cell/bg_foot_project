@@ -252,6 +252,7 @@ public class TeamRepTransferService {
         request.setDecisionComment(normalizeOptional(decisionComment));
         request.setProcessedByUserId(actor.userId());
         request.setProcessedAt(OffsetDateTime.now());
+        request.setApprovedAt(request.getProcessedAt());
         seasonTransferRequestRepository.save(request);
         siteNotificationService.notifyTransferDecision(request, actor.userId());
         return getSeasonTransfers(actor, request.getSeason().getId());
@@ -287,6 +288,9 @@ public class TeamRepTransferService {
         if (request.getStatus() == SeasonTransferStatus.APPROVED) {
             if (!access.canRevokeProcessedTransfers()) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Отзывать подтвержденные трансферы может только супер администратор.");
+            }
+            if (request.getApprovedAt() == null) {
+                request.setApprovedAt(request.getProcessedAt());
             }
             seasonPlayerService.transferSeasonPlayer(
                 request.getSeason().getId(),

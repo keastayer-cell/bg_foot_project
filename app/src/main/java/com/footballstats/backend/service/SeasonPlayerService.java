@@ -3,6 +3,8 @@ package com.footballstats.backend.service;
 import com.footballstats.backend.domain.Player;
 import com.footballstats.backend.domain.PlayerTeam;
 import com.footballstats.backend.domain.Season;
+import com.footballstats.backend.domain.SeasonApplicationPlayer;
+import com.footballstats.backend.domain.SeasonApplicationStatus;
 import com.footballstats.backend.domain.SeasonPlayer;
 import com.footballstats.backend.domain.SeasonStatus;
 import com.footballstats.backend.domain.Team;
@@ -10,6 +12,8 @@ import com.footballstats.backend.repository.PlayerRepository;
 import com.footballstats.backend.repository.PlayerTeamRepository;
 import com.footballstats.backend.repository.SeasonPlayerRepository;
 import com.footballstats.backend.repository.SeasonRepository;
+import com.footballstats.backend.repository.SeasonApplicationPlayerRepository;
+import com.footballstats.backend.repository.SeasonApplicationRepository;
 import com.footballstats.backend.repository.SeasonTeamRepository;
 import com.footballstats.backend.repository.TeamRepository;
 import org.springframework.http.HttpStatus;
@@ -33,6 +37,8 @@ public class SeasonPlayerService {
     private final TeamRepository teamRepository;
     private final PlayerRepository playerRepository;
     private final PlayerTeamRepository playerTeamRepository;
+    private final SeasonApplicationRepository seasonApplicationRepository;
+    private final SeasonApplicationPlayerRepository seasonApplicationPlayerRepository;
     private final SeasonTeamRepository seasonTeamRepository;
 
     public SeasonPlayerService(
@@ -41,6 +47,8 @@ public class SeasonPlayerService {
         TeamRepository teamRepository,
         PlayerRepository playerRepository,
         PlayerTeamRepository playerTeamRepository,
+        SeasonApplicationRepository seasonApplicationRepository,
+        SeasonApplicationPlayerRepository seasonApplicationPlayerRepository,
         SeasonTeamRepository seasonTeamRepository
     ) {
         this.seasonPlayerRepository = seasonPlayerRepository;
@@ -48,6 +56,8 @@ public class SeasonPlayerService {
         this.teamRepository = teamRepository;
         this.playerRepository = playerRepository;
         this.playerTeamRepository = playerTeamRepository;
+        this.seasonApplicationRepository = seasonApplicationRepository;
+        this.seasonApplicationPlayerRepository = seasonApplicationPlayerRepository;
         this.seasonTeamRepository = seasonTeamRepository;
     }
 
@@ -152,7 +162,7 @@ public class SeasonPlayerService {
 
         validateRosterMembership(teamId, targetPlayerIds);
         validateSeasonUniqueness(teamId, seasonId, targetPlayerIds);
-        validateSeasonRosterCapacity(season, teamId, (long) targetPlayerIds.size(), null);
+        validateFinalRosterSize(season, targetPlayerIds.size());
 
         List<SeasonPlayer> activeAssignments = seasonPlayerRepository.findBySeason_IdAndTeam_IdAndActiveTrue(seasonId, teamId);
         OffsetDateTime now = OffsetDateTime.now();
@@ -264,12 +274,41 @@ public class SeasonPlayerService {
         Team targetTeam = teamRepository.findById(toTeamId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Команда назначения не найдена."));
 
-        seasonPlayer.setTeam(targetTeam);
+        OffsetDateTime now = OffsetDateTime.now();
+        // Keep one reusable assignment per season, team and player, including on reversal.
+        seasonPlayer.setActive(false);
         seasonPlayer.setUpdatedByUserId(actorUserId);
-        seasonPlayer.setUpdatedAt(OffsetDateTime.now());
-        seasonPlayerRepository.save(seasonPlayer);
+        seasonPlayer.setUpdatedAt(now);
+        seasonPlayerRepository.saveAndFlush(seasonPlayer);
+        activateSeasonPlayer(toTeamId, seasonId, playerId, actorUserId, now);
 
-        reassignPlayerToTeam(seasonPlayer.getPlayer(), targetTeam, actorUserId, false);
+        Player player = seasonPlayer.getPlayer();
+        reassignPlayerToTeam(player, targetTeam, actorUserId, false);
+        syncApprovedApplication(seasonId, fromTeamId, player, false, actorUserId, now);
+        syncApprovedApplication(seasonId, toTeamId, player, true, actorUserId, now);
+    }
+
+    private void syncApprovedApplication(Long seasonId, Long teamId, Player player, boolean joining,
+                                         Long actorUserId, OffsetDateTime now) {
+        var application = seasonApplicationRepository.findDetailedBySeasonIdAndTeamId(seasonId, teamId)
+            .filter(a -> a.getStatus() == SeasonApplicationStatus.APPROVED)
+            .orElse(null);
+        if (application == null) return;
+
+        var existing = seasonApplicationPlayerRepository
+            .findByApplication_IdAndPlayer_Id(application.getId(), player.getId());
+        if (joining == existing.isPresent()) return;
+        if (joining) {
+            var row = new SeasonApplicationPlayer();
+            row.setApplication(application);
+            row.setPlayer(player);
+            row.setCreatedByUserId(actorUserId);
+            seasonApplicationPlayerRepository.save(row);
+        } else {
+            seasonApplicationPlayerRepository.delete(existing.orElseThrow());
+        }
+        application.setUpdatedByUserId(actorUserId);
+        application.setUpdatedAt(now);
     }
 
     @Transactional(readOnly = true)
@@ -285,7 +324,11 @@ public class SeasonPlayerService {
                 return;
             }
         }
-        if (activePlayers + requestedSize > season.getMaxRosterSize()) {
+        validateFinalRosterSize(season, activePlayers + requestedSize);
+    }
+
+    void validateFinalRosterSize(Season season, long size) {
+        if (season.getMaxRosterSize() != null && size > season.getMaxRosterSize()) {
             throw new ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "Нельзя превысить максимальный размер заявки сезона: " + season.getMaxRosterSize() + "."
@@ -341,7 +384,7 @@ public class SeasonPlayerService {
                 deactivateActiveAssignmentsForPlayerInTeam(membership.getTeam().getId(), player.getId(), actorUserId);
             }
             membership.setActive(false);
-            membership.setValidTo(today.minusDays(1));
+            membership.setValidTo(membership.getValidFrom().isBefore(today) ? today.minusDays(1) : membership.getValidFrom());
             playerTeamRepository.save(membership);
         });
 
@@ -350,7 +393,10 @@ public class SeasonPlayerService {
             return;
         }
 
-        PlayerTeam newMembership = new PlayerTeam();
+        PlayerTeam newMembership = playerTeamRepository
+            .findByPlayer_IdAndTeam_IdAndValidFrom(player.getId(), team.getId(), today)
+            .orElseGet(PlayerTeam::new);
+        newMembership.setValidTo(null);
         newMembership.setPlayer(player);
         newMembership.setTeam(team);
         newMembership.setValidFrom(today);
