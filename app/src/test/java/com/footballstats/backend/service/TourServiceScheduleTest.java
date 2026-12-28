@@ -1,6 +1,7 @@
 package com.footballstats.backend.service;
 
 import com.footballstats.backend.domain.MatchScheduleStatus;
+import com.footballstats.backend.domain.Season;
 import com.footballstats.backend.domain.Tour;
 import com.footballstats.backend.domain.TourMatch;
 import com.footballstats.backend.repository.LeagueVenueRepository;
@@ -48,8 +49,10 @@ class TourServiceScheduleTest {
             seasonTeamRepository, matchProtocolRepository, seasonStandingsService, siteNotificationService,
             leagueVenueRepository);
 
+        Season season = new Season();
         Tour tour = new Tour();
         ReflectionTestUtils.setField(tour, "id", 4L);
+        tour.setSeason(season);
         tour.setPublished(false);
         match = new TourMatch();
         ReflectionTestUtils.setField(match, "id", 9L);

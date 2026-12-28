@@ -160,7 +160,7 @@ class RoleAccessTest {
     @Autowired SiteNotificationService notifications;
 
     @Test void teamNotificationAudienceFollowsActiveAssignment() {
-        var now = OffsetDateTime.now();
+        var now = OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         assertThat(scopes.findNotificationRecipients(team.getId(), now)).isEmpty();
         Role role = new Role();
         role.setCode(RoleCode.TEAM_REP);

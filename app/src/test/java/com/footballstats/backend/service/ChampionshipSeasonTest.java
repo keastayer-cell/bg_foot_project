@@ -282,7 +282,7 @@ class ChampionshipSeasonTest {
         assertThat(cupTies.findById(tie.id()).orElseThrow().getWinnerTeam().getId()).isEqualTo(tie.awayTeam().id());
     }
 
-    private OffsetDateTime time = OffsetDateTime.now().minusDays(100);
+    private OffsetDateTime time = OffsetDateTime.now().minusDays(100).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
 
     private Long play(Tour tour, Long home, Long away, int a, int b) {
         time = time.plusHours(2);
