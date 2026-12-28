@@ -100,7 +100,9 @@ components:
 - Плотные спортивные данные и табличные цифры.
 - Четыре композиции используют общие данные и спортивные правила.
 
-Источник токенов и поведения — `web/src/tribune/tokens.css`, `desktop.css`, `base.css`, `LeagueLayout.vue`, `SportsLayout.vue`, `LeagueHeader.vue`, `Standings.vue`, `MatchDays.vue`; продуктовые ограничения — `PRODUCT.md`; локальное направление — `.impeccable/surfaces/web-src-design-preview-tourspreview-vue.md`. Проверенные изображения: `output/impeccable/ship-{1,2,3}-{desktop,mobile,tablet,landscape}.png`; итоговый review — `output/impeccable/finish-review.md`. Исходный raster-актив: `web/src/assets/Screenshot at Apr 28 20-18-16.png` — существующая эмблема, повторно использована без изменений; это не сгенерированный актив и не новая эмблема. Самостоятельно размещённый шрифт: `web/src/tribune/assets/GolosText.ttf`, лицензия рядом в `OFL.txt`. Снимки — рендер кода; утверждённого image comp нет.
+Цвета и шрифты задаёт `web/src/tribune/tokens.css`, общие элементы десктопа — `desktop.css`. Стили узких экранов находятся в `mobile.css`, `mobile-public.css` и `mobile-workflows.css`. Компоновку задают `LeagueLayout.vue`, `SportsLayout.vue` и `LeagueHeader.vue`. Для таблицы и матчей см. `Standings.vue` и `MatchDays.vue`.
+
+Эмблема лиги хранится в `web/src/assets/league-emblem.png`. Иконки интерфейса собраны в `web/src/components/UiIcon.vue`. Локальные шрифты Golos Text и Oswald в формате WOFF2 и их лицензии находятся в `web/src/tribune/assets/`.
 
 ## «Трибуна» · variant=4
 

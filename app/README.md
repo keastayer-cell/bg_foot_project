@@ -34,7 +34,7 @@ mvn -f app/pom.xml clean package
 ## Что важно помнить
 
 - backend и mailer читают единый корневой `.env`
-- секреты и server layout описаны в `docs/Рефакторинг 28.07.2026/secrets-management.md`
+- секреты и server layout описаны в [руководстве по управлению секретами](../docs/secrets-management.md)
 - если меняется API, нужно синхронизировать API Explorer во frontend
 
 ### Адрес клиента за reverse proxy

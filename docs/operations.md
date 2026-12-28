@@ -177,3 +177,46 @@ journalctl -u football-stats-app@test --since '-30 min' -n 300 --no-pager
 journalctl -u football-stats-mailer@test --since '-30 min' -n 300 --no-pager
 journalctl --disk-usage
 ```
+
+## Если PostgreSQL не запускается
+
+Сначала определите, где работает локальная база. В Docker Compose порт хоста по умолчанию — `5433`. Для сервиса на хосте — `5432`. Проверьте `DB_HOST_PORT` и `DB_PORT` в локальном `.env`.
+
+### Docker Compose
+
+Выполните из корня проекта.
+
+```bash
+make ps
+docker compose logs --tail 100 postgres
+docker compose exec postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Если контейнер остановлен, запустите его командой `make db`. Ответ `accepting connections` означает готовность PostgreSQL. Если база готова, а приложение не подключается, проверьте адрес, порт и учётные данные приложения. Параметры инициализации нового тома не меняют пароль в существующем томе.
+
+### macOS и Homebrew
+
+Пример для PostgreSQL 17. Для другой версии подставьте имя установленной формулы из `brew services list`.
+
+```bash
+brew services list
+tail -n 100 "$(brew --prefix)/var/log/postgresql@17.log"
+pg_isready -h 127.0.0.1 -p 5432
+```
+
+Если служба остановлена, выполните `brew services start postgresql@17`. При ошибке `lock file "postmaster.pid" already exists` сверьте каталог данных с журналом и проверьте процесс.
+
+```bash
+data_dir="$(brew --prefix)/var/postgresql@17"
+"$(brew --prefix postgresql@17)/bin/pg_ctl" -D "$data_dir" status
+head -n 1 "$data_dir/postmaster.pid"
+ps -p "$(head -n 1 "$data_dir/postmaster.pid")" -o pid=,comm=,args=
+```
+
+Если процесс PostgreSQL работает или каталог данных неизвестен, оставьте файл на месте. Только после подтверждения, что экземпляр остановлен и файл остался после аварии, сохраните его под отдельным именем и запустите службу.
+
+```bash
+mv -n "$data_dir/postmaster.pid" "$data_dir/postmaster.pid.stale.$(date +%s)"
+brew services start postgresql@17
+pg_isready -h 127.0.0.1 -p 5432
+```

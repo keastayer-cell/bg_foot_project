@@ -25,6 +25,7 @@ Git хранит только имена переменных, безопасн�
 
 - DB host/port/name/schema/user/password;
 - backup directory и retention.
+- `MAILER_INTERNAL_TOKEN` для немедленной обработки очереди. Приложение и mailer должны получать одинаковое значение. Если токен пуст, работает периодический опрос очереди.
 
 Его читают backend, mailer и backup timer. Пароль БД хранится в одном месте.
 
