@@ -8,7 +8,7 @@
           <p v-if="overview?.teamName" class="muted-text">{{ overview.teamName }}</p>
         </div>
         <div class="transfer-header-actions">
-          <button v-if="hasRole('TEAM_REP')" class="btn-ghost" type="button" @click="router.push('/team-rep-dashboard')">К заявке сезона</button>
+          <button v-if="hasRole('SUPER_ADMIN') || (hasRole('TEAM_REP') && hasTeamAccess())" class="btn-ghost" type="button" @click="router.push('/team-rep-dashboard')">К заявке сезона</button>
           <button class="btn-ghost" type="button" @click="loadSeasons" :disabled="seasonLoading || overviewLoading">Обновить данные</button>
         </div>
       </header>
@@ -153,7 +153,7 @@ defineProps({
   },
 })
 
-const { isAuthenticated, hasRole, loadCurrentUser, authorizedApiRequest } = useAuth()
+const { isAuthenticated, hasRole, hasTeamAccess, loadCurrentUser, authorizedApiRequest } = useAuth()
 const { confirmAction } = useConfirmDialog()
 const transfersApi = createTeamRepTransfersApi(authorizedApiRequest)
 const router = useRouter()
@@ -180,7 +180,7 @@ const transferRequestModalOpen = ref(false)
 const journalHasActions = computed(() => overview.value?.requests?.some(request => request.canApprove || request.canReject || request.canRevoke))
 
 const isPrivilegedTransferManager = computed(() => hasRole('SUPER_ADMIN') || hasRole('REFEREE'))
-const canManageTransfers = computed(() => isAuthenticated.value && (hasRole('TEAM_REP') || isPrivilegedTransferManager.value))
+const canManageTransfers = computed(() => isAuthenticated.value && (isPrivilegedTransferManager.value || (hasRole('TEAM_REP') && hasTeamAccess('canEditApplication'))))
 
 const availableTargetTeams = computed(() => overview.value?.targetTeams || [])
 const resolvedTargetTeamId = computed(() => {
@@ -264,6 +264,8 @@ onMounted(async () => {
 })
 
 watch(selectedSeasonId, async (seasonId) => {
+  overviewRequest++
+  overviewLoading.value = false
   overview.value = null
   pageError.value = ''
   pageSuccess.value = ''
@@ -287,6 +289,7 @@ watch(() => route.query.season, (seasonId) => {
 watch([sourceTeamId, resolvedTargetTeamId], async ([teamId, currentTargetTeamId]) => {
   selectedPlayerId.value = ''
   candidates.value = []
+  candidatesLoading.value = false
   if (!selectedSeasonId.value || !teamId || !currentTargetTeamId || !canOpenTransferRequestModal.value || !transferRequestModalOpen.value) {
     return
   }
@@ -309,6 +312,8 @@ async function loadSeasons() {
     const requestedSeasonId = String(route.query.season || '')
     if (!selectedSeasonId.value && teamSeasons.value.some((season) => String(season.id) === requestedSeasonId)) {
       selectedSeasonId.value = requestedSeasonId
+    } else if (selectedSeasonId.value) {
+      await loadOverview(selectedSeasonId.value)
     }
   } catch (error) {
     pageError.value = error.message || 'Не удалось загрузить сезоны.'
@@ -317,12 +322,16 @@ async function loadSeasons() {
   }
 }
 
+let overviewRequest = 0
 async function loadOverview(seasonId, pageNum = 0) {
+  const request = ++overviewRequest
   overviewLoading.value = true
   pageError.value = ''
 
   try {
-    overview.value = await transfersApi.getOverview(seasonId, pageNum, pageSize)
+    const payload = await transfersApi.getOverview(seasonId, pageNum, pageSize)
+    if (request !== overviewRequest) return
+    overview.value = payload
     if (overview.value?.privilegedAccess) {
       const exists = (overview.value.targetTeams || []).some((team) => String(team.id) === String(targetTeamId.value))
       if (!exists) {
@@ -332,9 +341,9 @@ async function loadOverview(seasonId, pageNum = 0) {
       targetTeamId.value = overview.value?.teamId ? String(overview.value.teamId) : ''
     }
   } catch (error) {
-    pageError.value = error.message || 'Не удалось загрузить трансферы сезона.'
+    if (request === overviewRequest) pageError.value = error.message || 'Не удалось загрузить трансферы сезона.'
   } finally {
-    overviewLoading.value = false
+    if (request === overviewRequest) overviewLoading.value = false
   }
 }
 
@@ -370,16 +379,18 @@ async function changeTransfersPage(pageNum) {
 }
 
 async function loadCandidates(seasonId, teamId, currentTargetTeamId) {
+  const current = () => seasonId === selectedSeasonId.value && teamId === sourceTeamId.value && currentTargetTeamId === resolvedTargetTeamId.value
   candidatesLoading.value = true
   pageError.value = ''
 
   try {
     const payload = await transfersApi.getCandidates(seasonId, teamId, currentTargetTeamId)
+    if (!current()) return
     candidates.value = Array.isArray(payload) ? payload : []
   } catch (error) {
-    pageError.value = error.message || 'Не удалось загрузить список игроков для трансфера.'
+    if (current()) pageError.value = error.message || 'Не удалось загрузить список игроков для трансфера.'
   } finally {
-    candidatesLoading.value = false
+    if (current()) candidatesLoading.value = false
   }
 }
 

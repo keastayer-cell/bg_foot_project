@@ -85,7 +85,7 @@ class AuthServiceTest {
 
         PasswordResetResponse response = authService.resetUserPasswordByAdmin(1L, 9L);
 
-        assertThat(response.getResetPath()).startsWith("/reset-password?token=");
+        assertThat(response.getEmail()).isEqualTo(user.getEmail());
         assertThat(user.getTokenVersion()).isEqualTo(5);
         assertThat(user.isMustChangePassword()).isTrue();
         assertThat(user.getPasswordResetTokenHash()).hasSize(64);
@@ -134,8 +134,10 @@ class AuthServiceTest {
         AppUser user = user(10L, 1);
         when(appUserRepository.findById(10L)).thenReturn(Optional.of(user));
         when(appUserRepository.save(any(AppUser.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        PasswordResetResponse reset = authService.resetUserPasswordByAdmin(1L, 10L);
-        String rawToken = reset.getResetPath().substring(reset.getResetPath().indexOf("token=") + 6);
+        authService.resetUserPasswordByAdmin(1L, 10L);
+        var link = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(notificationEventService).enqueuePasswordResetRequested(any(), link.capture(), any());
+        String rawToken = link.getValue().split("token=")[1];
         when(appUserRepository.findByPasswordResetTokenHash(user.getPasswordResetTokenHash()))
             .thenReturn(Optional.of(user));
 
@@ -160,6 +162,28 @@ class AuthServiceTest {
     }
 
     @Test
+    void currentUserReadsProfileFromDatabaseAfterRename() {
+        AppUser user = user(14L, 0);
+        when(appUserRepository.findById(14L)).thenReturn(Optional.of(user));
+        String token = jwtService.generateToken(14L, "old@example.com", "Old", 0);
+        var result = authService.getCurrentUser("Bearer " + token);
+        assertThat(result.getEmail()).isEqualTo(user.getEmail());
+        assertThat(result.getName()).isEqualTo(user.getName());
+    }
+
+    @Test
+    void changingEmailRequiresCurrentPassword() {
+        AppUser user = user(14L, 0);
+        when(appUserRepository.findById(14L)).thenReturn(Optional.of(user));
+        for (String password : new String[]{null, "wrong"}) {
+            assertThatThrownBy(() -> authService.updateProfile(principal(14L),
+                new UpdateAccountRequest("other@example.com", "Имя", password)))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("текущий пароль");
+        }
+        verify(appUserRepository, never()).save(any());
+    }
+
+    @Test
     void updateProfileNormalizesValuesAndReturnsCurrentAccess() {
         AppUser user = user(14L, 0);
         UserAccessResponse access = new UserAccessResponse(
@@ -172,7 +196,7 @@ class AuthServiceTest {
 
         UserAccessResponse response = authService.updateProfile(
             principal(14L),
-            new UpdateAccountRequest(" New@Example.com ", " Новое имя ")
+            new UpdateAccountRequest(" New@Example.com ", " Новое имя ", "current-secret")
         );
 
         assertThat(user.getEmail()).isEqualTo("new@example.com");
@@ -188,7 +212,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.updateProfile(
             principal(15L),
-            new UpdateAccountRequest("used@example.com", "Имя")
+            new UpdateAccountRequest("used@example.com", "Имя", "current-secret")
         ))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("уже существует");
@@ -214,6 +238,7 @@ class AuthServiceTest {
     private AppUser user(Long id, int tokenVersion) {
         AppUser user = new AppUser();
         ReflectionTestUtils.setField(user, "id", id);
+        user.setPasswordHash(passwordEncoder.encode("current-secret"));
         user.setEmail("user@example.com");
         user.setName("Test User");
         user.setTokenVersion(tokenVersion);

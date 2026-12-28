@@ -3,10 +3,10 @@
     <div class="competition-line">
       <h1 class="sr-only">Туры и таблица сезона</h1>
       <div class="context-fields context-desktop">
-        <label><span class="sr-only">Сезон</span><select v-model="selectedSeasonId" aria-label="Сезон" :disabled="loadingSeasons || loadingSeasonData || !seasons.length"><option v-if="!seasons.length" value="">{{ loadingSeasons ? 'Загрузка…' : 'Сезоны не найдены' }}</option><option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}</option></select></label>
+        <label><span class="sr-only">Сезон</span><select v-model="selectedSeasonId" aria-label="Сезон" :disabled="loadingSeasons || loadingSeasonData || !seasons.length"><option v-if="!seasons.length" value="">{{ loadingSeasons ? 'Загрузка…' : 'Сезоны не найдены' }}</option><option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}{{ season.status === 'CLOSED' ? ' · Архив' : '' }}</option></select></label>
         <label><span class="sr-only">Турнир</span><select v-model="selectedCompetitionId" aria-label="Турнир" :disabled="loadingSeasons || loadingSeasonData || !competitions.length"><option v-if="!competitions.length" value="">{{ loadingSeasons || loadingSeasonData ? 'Загрузка…' : 'Турниры не найдены' }}</option><option v-for="competition in competitions" :key="competition.id" :value="String(competition.id)">{{ competitionLabel(competition) }}</option></select></label>
       </div>
-      <details class="context-mobile"><summary><span><strong>{{ selectedCompetition?.name || 'Турнир' }}</strong><small>{{ selectedSeason?.name || 'Сезон' }}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><div class="context-fields"><label>Сезон<select v-model="selectedSeasonId" :disabled="loadingSeasons || loadingSeasonData || !seasons.length"><option v-if="!seasons.length" value="">Сезоны не найдены</option><option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}</option></select></label><label>Турнир<select v-model="selectedCompetitionId" :disabled="loadingSeasons || loadingSeasonData || !competitions.length"><option v-if="!competitions.length" value="">Турниры не найдены</option><option v-for="competition in competitions" :key="competition.id" :value="String(competition.id)">{{ competitionLabel(competition) }}</option></select></label></div></details>
+      <details class="context-mobile"><summary><span><strong>{{ selectedCompetition?.name || 'Турнир' }}</strong><small>{{ selectedSeason?.name || 'Сезон' }}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><div class="context-fields"><label>Сезон<select v-model="selectedSeasonId" :disabled="loadingSeasons || loadingSeasonData || !seasons.length"><option v-if="!seasons.length" value="">Сезоны не найдены</option><option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}{{ season.status === 'CLOSED' ? ' · Архив' : '' }}</option></select></label><label>Турнир<select v-model="selectedCompetitionId" :disabled="loadingSeasons || loadingSeasonData || !competitions.length"><option v-if="!competitions.length" value="">Турниры не найдены</option><option v-for="competition in competitions" :key="competition.id" :value="String(competition.id)">{{ competitionLabel(competition) }}</option></select></label></div></details>
       <details v-if="selectedCompetition?.type === 'CHAMPIONSHIP' && loadedCompetitionId === selectedCompetitionId && !loadingSeasonData" class="season-details"><summary>О сезоне</summary><dl><div><dt>Кругов</dt><dd>{{ selectedSeason.roundsCount }}</dd></div><div><dt>Команд в сезоне</dt><dd>{{ seasonTeams.length }}</dd></div><div><dt>Туров в регулярке</dt><dd>{{ selectedSeason.regularToursCount }}</dd></div><div><dt>Плей-офф</dt><dd>{{ playoffLabel }}</dd></div></dl></details>
     </div>
     <p v-if="pageError" class="workspace-error" role="alert">{{ pageError }}</p>
@@ -109,7 +109,7 @@
               :status-label="matchStatusLabel"
               @highlight="highlightedMatch = $event"
             />
-            <Matches v-else-if="selectedTour?.matches.length" :matches="selectedTour.matches" :variant="variant" :target="matchTarget" :date-time="tourDateTime" :score-label="matchScoreLabel" :status-label="matchStatusLabel" />
+            <component :is="comparisonMatches" v-else-if="comparisonMatches && selectedTour?.matches.length" :matches="selectedTour.matches" :variant="variant" :target="matchTarget" :date-time="tourDateTime" :score-label="matchScoreLabel" :status-label="matchStatusLabel" />
             <p v-else-if="!loadingSeasonData" class="empty-text">{{ selectedTour ? 'В этом туре пока нет назначенных матчей.' : 'Для выбранного сезона пока нет туров с назначенными матчами.' }}</p>
           </section>
           <section v-else-if="seasonViewMode !== 'playoff' && sidePanelMode === 'stats'" class="statistics-region" aria-label="Статистика игроков сезона">
@@ -129,13 +129,13 @@ import { useTourSelection } from './useTourSelection'
 import SportsLayout from './SportsLayout.vue'
 import Standings from './Standings.vue'
 import MatchDays from './MatchDays.vue'
-import Matches from './Matches.vue'
 import Matrix from './Matrix.vue'
 import PlayerStats from './PlayerStats.vue'
 import PlayoffPenalties from '../components/tours/PlayoffPenalties.vue'
 import SeasonPlayoffBracket from '../components/tours/SeasonPlayoffBracket.vue'
 import CupCompetitionView from '../components/tours/CupCompetitionView.vue'
 
+const comparisonMatches = inject('comparisonMatches', null)
 const variant = inject('leagueVariant')
 const { playoffBracket, loadSeasonData, selectedSeasonId, selectedCompetitionId, requestedTourId, seasons, seasonTeams, seasonStandings, standingsConfig, competitions, competitionStats, seasonViewMode, sidePanelMode, statsMode, loadingSeasons, loadingSeasonData, pageError, loadedCompetitionId, topStatsRows, statsEmptyText, selectedSeason, selectedCompetition, matrixRows, matrixTeams, playoffBracketColumns, playoffCenterCards, playoffLeftColumns, playoffRightColumns, mainPanelTitle, playoffLabel, formattedTours, openStatsPanel, formatMatchDateTime } = useTours()
 const tribune = computed(() => variant.value === '4')

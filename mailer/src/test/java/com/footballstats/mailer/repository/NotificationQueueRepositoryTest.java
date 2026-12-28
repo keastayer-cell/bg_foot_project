@@ -59,4 +59,19 @@ class NotificationQueueRepositoryTest {
         assertThat(sql.getAllValues().get(1)).contains("notification_event_log");
         assertThat(sql.getAllValues().get(2)).contains("notification_delivery_log", "on conflict");
     }
+
+    @Test
+    void resetLinkIsExcludedFromDeliveryLogAndClearedOnSuccess() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+        var event = new NotificationEventRecord(1L, "PASSWORD_RESET_REQUESTED", "CODE", 2L,
+            "user@example.com", "User", "{}", 0, OffsetDateTime.now(), "owner");
+        new NotificationQueueRepository(jdbc).markSent(event, "Subject", "private-link",
+            new com.footballstats.mailer.domain.EmailSendResult("SMTP", null));
+        var sql = org.mockito.ArgumentCaptor.forClass(String.class);
+        var args = org.mockito.ArgumentCaptor.forClass(Object[].class);
+        org.mockito.Mockito.verify(jdbc, org.mockito.Mockito.times(3)).update(sql.capture(), args.capture());
+        assertThat(sql.getAllValues().getFirst()).contains("payload_json - 'resetLink'");
+        assertThat(args.getAllValues().getLast()).doesNotContain("private-link");
+    }
 }

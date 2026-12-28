@@ -60,8 +60,8 @@ public class SeasonPlayerStatsService {
                     stats.teamNames.add(teamName);
                 }
                 String teamShortName = String.valueOf(event.getTeam().getShortName() == null ? "" : event.getTeam().getShortName()).trim();
-                if (!teamShortName.isEmpty()) {
-                    stats.teamShortNames.add(teamShortName);
+                if (!teamShortName.isEmpty() || !teamName.isEmpty()) {
+                    stats.teamShortNames.add(teamShortName.isEmpty() ? teamName : teamShortName);
                 }
             }
 
@@ -82,7 +82,7 @@ public class SeasonPlayerStatsService {
             .toList();
     }
 
-    private boolean isCountableEvent(MatchEvent event) {
+    static boolean isCountableEvent(MatchEvent event) {
         if (event == null || event.getPlayer() == null || event.getMatch() == null || event.getMatch().getTour() == null) {
             return false;
         }

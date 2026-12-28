@@ -52,9 +52,10 @@ services:
       DB_HOST: postgres
       DB_PORT: 5432
       MAILER_PORT: 8090
+      MAILER_BIND_ADDRESS: 0.0.0.0
       MAILER_TRANSPORT_TYPE: ${MAILER_TRANSPORT_TYPE:-log}
     ports:
-      - "${MAILER_HOST_PORT:-8090}:8090"
+      - "127.0.0.1:${MAILER_HOST_PORT:-8090}:8090"
     depends_on:
       backend:
         condition: service_healthy

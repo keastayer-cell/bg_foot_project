@@ -103,6 +103,7 @@ public class PlayerController {
     }
 
     @PostMapping("/teams/{teamId}/players/{playerId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','TEAM_REP')")
     public ResponseEntity<Void> addPlayerToTeam(
         @PathVariable Long teamId,
         @PathVariable Long playerId,
@@ -114,6 +115,7 @@ public class PlayerController {
     }
 
     @DeleteMapping("/teams/{teamId}/players/{playerId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','TEAM_REP')")
     public ResponseEntity<Void> removePlayerFromTeam(
         @PathVariable Long teamId,
         @PathVariable Long playerId,

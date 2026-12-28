@@ -41,6 +41,8 @@ describe('useAdminTours', () => {
     result.matchForm.awayTeamId = '1'
     expect(result.availableAwayTeams.value.map(team => team.id)).toEqual([1])
     expect(result.matchLimitMessage.value).toBe('')
+    result.matches.value.push({ homeTeamId: 2, awayTeamId: 1, scheduleStatus: 'CANCELLED' })
+    expect(result.availableHomeTeams.value.map(team => team.id)).toEqual([1, 2])
     result.matches.value.push({ homeTeamId: 2, awayTeamId: 1 })
     expect(result.availableHomeTeams.value).toHaveLength(0)
   })
@@ -138,7 +140,30 @@ describe('useAdminTours', () => {
     expect(result.matchAvailabilityMessage.value).toContain('каждая пара команд уже включена в календарь')
   })
 
-  it('loads season matches with one request and ignores non-regular tours', async () => {
+  it('rejects cancellation with a new time and preserves seconds when cancelling', async () => {
+    const request = vi.fn(async () => [])
+    const { result } = createTours(request)
+    result.selectedId.value = '4'
+    const match = { id: 9, scheduleStatus: 'SCHEDULED', kickoffAt: '2026-09-12T15:00:30Z' }
+    result.matches.value = [match]
+    result.openScheduleEditor(match)
+    const initialTime = result.scheduleForm.kickoffAt
+    result.scheduleForm.status = 'CANCELLED'
+    result.scheduleForm.reason = 'Сильный дождь'
+    result.scheduleForm.kickoffAt = '2026-09-13T18:30'
+    await result.saveSchedule(9)
+    expect(request).not.toHaveBeenCalled()
+    expect(result.scheduleError.value).toContain('Перенесён')
+
+    result.scheduleForm.kickoffAt = initialTime
+    await result.saveSchedule(9)
+    expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({
+      status: 'CANCELLED',
+      kickoffAt: match.kickoffAt,
+    })
+  })
+
+  it('loads season matches once and excludes cancelled and non-regular games from pairing limits', async () => {
     const request = vi.fn(async (url) => {
       if (url.startsWith('/api/tours?')) {
         return [
@@ -150,6 +175,7 @@ describe('useAdminTours', () => {
         return [
           { id: 10, tourId: 4, homeTeamId: 1, awayTeamId: 2 },
           { id: 11, tourId: 5, homeTeamId: 1, awayTeamId: 2 },
+          { id: 12, tourId: 4, homeTeamId: 2, awayTeamId: 1, scheduleStatus: 'CANCELLED' },
         ]
       }
       return []

@@ -140,6 +140,11 @@ public class Season {
         return status;
     }
 
+    public void requireEditable() {
+        if (!active) throw new IllegalArgumentException("Сезон деактивирован.");
+        if (status == SeasonStatus.CLOSED) throw new IllegalArgumentException("Сезон закрыт. Архив доступен только для чтения.");
+    }
+
     public void setStatus(SeasonStatus status) {
         this.status = status;
     }

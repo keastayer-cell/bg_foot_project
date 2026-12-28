@@ -55,8 +55,14 @@ public class DisciplineSnapshotService {
             SELECT c.id, tr.player_id, tr.from_team_id, NULL, NULL, tr.processed_at, tr.id, tr.to_team_id, 2
             FROM work.w_season_transfer_request tr JOIN work.w_competition c ON c.season_id=tr.season_id
             WHERE tr.status='REVOKED' AND tr.approved_at IS NOT NULL AND (?::bigint IS NULL OR c.id=?)
+            UNION ALL
+            SELECT c.id, e.player_id, e.team_id, NULL, NULL, e.created_at, e.id, NULL,
+                   CASE WHEN e.released THEN 3 ELSE 4 END
+            FROM work.w_free_agent_event e JOIN work.w_competition c ON c.season_id=e.season_id
+            WHERE (?::bigint IS NULL OR c.id=?)
             ORDER BY created_at,id,event_order
-            """, competitionId, competitionId, competitionId, competitionId, competitionId, competitionId);
+            """, competitionId, competitionId, competitionId, competitionId, competitionId, competitionId,
+                competitionId, competitionId);
         if (beforeMatchId != null) {
             var target = jdbc.queryForMap("SELECT kickoff_at,id FROM work.w_tour_match WHERE id=?", beforeMatchId);
             var cutoff = time(target.get("kickoff_at"));
@@ -71,6 +77,7 @@ public class DisciplineSnapshotService {
               SELECT e.player_id,e.team_id FROM work.w_match_event e JOIN work.w_tour_match m ON m.id=e.match_id
               JOIN work.w_tour tour ON tour.id=m.tour_id WHERE (?::bigint IS NULL OR tour.competition_id=?)
               UNION SELECT player_id,team_id FROM work.w_discipline_adjustment WHERE (?::bigint IS NULL OR competition_id=?)
+              UNION SELECT player_id,team_id FROM work.w_free_agent_event
               UNION SELECT player_id,to_team_id FROM work.w_season_transfer_request WHERE status='APPROVED' OR approved_at IS NOT NULL
               UNION SELECT player_id,from_team_id FROM work.w_season_transfer_request WHERE status='REVOKED' AND approved_at IS NOT NULL
             )
@@ -102,7 +109,7 @@ public class DisciplineSnapshotService {
             while (next<decisions.size() && !time(decisions.get(next).get("created_at")).isAfter(kickoff)) applyDecision(states,decisions.get(next++));
             long competition = number(match,"competition_id");
             for (var state : states.values()) {
-                if (state.competition==competition && (state.team==number(match,"home_team_id") || state.team==number(match,"away_team_id")) && state.remaining>0) state.remaining--;
+                if (!state.freeAgent && state.competition==competition && (state.team==number(match,"home_team_id") || state.team==number(match,"away_team_id")) && state.remaining>0) state.remaining--;
             }
             for (var card : byMatch.getOrDefault(number(match,"id"),List.of())) {
                 long player = number(card,"player_id");
@@ -130,6 +137,18 @@ public class DisciplineSnapshotService {
     }
     private static void applyDecision(Map<String,State> states,Map<String,Object> decision) {
         long competition=number(decision,"competition_id"),player=number(decision,"player_id");
+        long kind = number(decision, "event_order");
+        if (kind == 3 || kind == 4) {
+            State existing = states.get(competition + ":" + player);
+            if (existing != null) {
+                if (kind == 3 && existing.team == number(decision, "team_id")) existing.freeAgent = true;
+                if (kind == 4 && existing.freeAgent) {
+                    existing.team = number(decision, "team_id");
+                    existing.freeAgent = false;
+                }
+            }
+            return;
+        }
         if (decision.get("from_team_id") != null) {
             State existing = states.get(competition + ":" + player);
             if (existing != null && existing.team == number(decision, "from_team_id")) {
@@ -143,7 +162,7 @@ public class DisciplineSnapshotService {
     static long number(Map<String,Object> row,String key) { Object n=row.get(key); return n instanceof Number value ? value.longValue() : 0; }
     static OffsetDateTime time(Object value) { return value instanceof OffsetDateTime t ? t : ((java.sql.Timestamp)value).toInstant().atOffset(java.time.ZoneOffset.UTC); }
     static class State {
-        final long competition,player; long team; int remaining,cycle,totalYellow,totalRed,threshold; Long source; String reason;
+        final long competition,player; boolean freeAgent; long team; int remaining,cycle,totalYellow,totalRed,threshold; Long source; String reason;
         State(long competition,long player) { this.competition=competition; this.player=player; }
     }
 }

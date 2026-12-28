@@ -136,8 +136,10 @@ public class SiteNotificationService {
         SiteNotificationRecipient recipient = requireRecipient(userId, recipientId);
         OffsetDateTime now = OffsetDateTime.now();
         if (recipient.getReadAt() == null) recipient.setReadAt(now);
-        if (recipient.getAcknowledgedAt() == null) recipient.setAcknowledgedAt(now);
-        recipientRepository.save(recipient);
+        if (recipient.getAcknowledgedAt() == null) {
+            recipient.setAcknowledgedAt(now);
+            recipientRepository.save(recipient);
+        }
         return toUserData(recipient);
     }
 
@@ -406,7 +408,8 @@ public class SiteNotificationService {
         );
         SiteNotification saved = deliver(notification, bellUsers);
         if (template.isEmailEnabled()) {
-            Long emailSourceId = sourceType.startsWith("MATCH_DISCIPLINE_") ? saved.getId() : sourceId;
+            Long emailSourceId = sourceType.startsWith("MATCH_DISCIPLINE_") || "MATCH_SCHEDULE_CHANGE".equals(sourceType)
+                ? saved.getId() : sourceId;
             List<AppUser> emailUsers = filterUsers(
                 users, category, NotificationPreferenceService.Channel.EMAIL, mandatory
             );
@@ -428,6 +431,8 @@ public class SiteNotificationService {
         boolean mandatory
     ) {
         return users.stream()
+            .collect(java.util.stream.Collectors.toMap(AppUser::getId, user -> user, (first, ignored) -> first, LinkedHashMap::new))
+            .values().stream()
             .filter(user -> notificationPreferenceService.isEnabled(user.getId(), category, channel, mandatory))
             .toList();
     }
@@ -466,13 +471,6 @@ public class SiteNotificationService {
         SiteNotification saved = notificationRepository.save(notification);
         OffsetDateTime deliveredAt = OffsetDateTime.now();
         List<SiteNotificationRecipient> recipients = users.stream()
-            .collect(java.util.stream.Collectors.toMap(
-                AppUser::getId,
-                user -> user,
-                (first, ignored) -> first,
-                LinkedHashMap::new
-            ))
-            .values().stream()
             .map(user -> {
                 SiteNotificationRecipient recipient = new SiteNotificationRecipient();
                 recipient.setNotification(saved);
@@ -496,7 +494,7 @@ public class SiteNotificationService {
             }
             case TEAM -> {
                 if (teamId == null) throw new IllegalArgumentException("Выберите команду получателей.");
-                List<UserTeamScope> scopes = userTeamScopeRepository.findByTeam_IdAndActiveTrue(teamId);
+                List<UserTeamScope> scopes = userTeamScopeRepository.findNotificationRecipients(teamId, OffsetDateTime.now());
                 List<AppUser> users = scopes.stream()
                     .map(scope -> scope.getUser()).toList();
                 String teamName = scopes.isEmpty() ? "ID " + teamId : scopes.getFirst().getTeam().getName();
@@ -507,7 +505,7 @@ public class SiteNotificationService {
     }
 
     private List<AppUser> teamUsers(Long teamId, Long excludedUserId) {
-        return userTeamScopeRepository.findByTeam_IdAndActiveTrue(teamId).stream()
+        return userTeamScopeRepository.findNotificationRecipients(teamId, OffsetDateTime.now()).stream()
             .map(scope -> scope.getUser())
             .filter(user -> excludedUserId == null || !excludedUserId.equals(user.getId()))
             .toList();
@@ -553,6 +551,8 @@ public class SiteNotificationService {
     private SiteNotificationRecipient requireRecipient(Long userId, Long recipientId) {
         requireUserId(userId);
         return recipientRepository.findByIdAndUser_Id(recipientId, userId)
+            .filter(item -> item.getNotification().getExpiresAt() == null
+                || item.getNotification().getExpiresAt().isAfter(OffsetDateTime.now()))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Уведомление не найдено."));
     }
 

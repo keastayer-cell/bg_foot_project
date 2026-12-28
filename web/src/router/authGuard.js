@@ -8,9 +8,10 @@ export async function requireRouteAccess(to) {
     await ensureSession({ forceRefresh: true })
   }
 
-  if (!isAuthenticated.value) {
-    return '/'
-  }
+  const transferFallback = to.name === 'team-rep-transfers' && /^[1-9]\d*$/.test(to.query?.season)
+    ? { name: 'transfers', query: { season: to.query.season } }
+    : '/'
+  if (!isAuthenticated.value) return transferFallback
 
   if (to.meta.requiresSuperAdmin && !hasRole('SUPER_ADMIN')) return '/'
   if (to.meta.requiresAdminPanel && !hasRole('SUPER_ADMIN') && !hasRole('REFEREE')) return '/'
@@ -18,7 +19,7 @@ export async function requireRouteAccess(to) {
     if (!hasRole('TEAM_REP') || !hasTeamAccess()) return '/'
   }
   if (to.meta.requiresTransferManager && !hasRole('SUPER_ADMIN') && !hasRole('REFEREE')) {
-    if (!hasRole('TEAM_REP') || !hasTeamAccess('canEditApplication')) return '/'
+    if (!hasRole('TEAM_REP') || !hasTeamAccess('canEditApplication')) return transferFallback
   }
 
   return true

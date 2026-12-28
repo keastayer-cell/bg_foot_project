@@ -93,7 +93,7 @@ class SeasonApplicationServiceTest {
     }
 
     @Test
-    void addingPlayerToApprovedApplicationImmediatelySyncsSupplementalRoster() {
+    void addingPlayerToApprovedApplicationRequiresNewReview() {
         Season season = season(3L);
         Team team = team(4L, "Beta");
         Player player = player(12L, "New Player");
@@ -108,7 +108,6 @@ class SeasonApplicationServiceTest {
         when(seasonPlayerService.getSeasonForTeam(4L, 3L)).thenReturn(season);
         when(seasonApplicationRepository.findDetailedBySeasonIdAndTeamId(3L, 4L)).thenReturn(Optional.of(application));
         when(seasonApplicationPlayerRepository.findAllDetailedByApplicationId(21L)).thenAnswer(ignored -> List.copyOf(rows));
-        when(playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(12L, 4L)).thenReturn(Optional.of(membership));
         when(playerTeamRepository.findCurrentRosterByTeamId(4L)).thenReturn(List.of(membership));
         when(playerRepository.findById(12L)).thenReturn(Optional.of(player));
         when(seasonPlayerService.listActiveSeasonPlayers(4L, 3L)).thenReturn(List.of());
@@ -122,9 +121,10 @@ class SeasonApplicationServiceTest {
         TeamRepService.TeamRepSeasonPlayersData result =
             service.addPlayers(99L, 3L, List.of(12L), 4L, true);
 
-        assertThat(result.applicationStatus()).isEqualTo(SeasonApplicationStatus.APPROVED);
+        assertThat(result.applicationStatus()).isEqualTo(SeasonApplicationStatus.DRAFT);
+        assertThat(application.isSupplemental()).isTrue();
         assertThat(result.players()).hasSize(1);
-        verify(seasonPlayerService).replaceSeasonPlayers(4L, 3L, List.of(12L), 99L);
+        verify(seasonPlayerService, org.mockito.Mockito.never()).replaceSeasonPlayers(4L, 3L, List.of(12L), 99L);
     }
 
     private Season season(Long id) {

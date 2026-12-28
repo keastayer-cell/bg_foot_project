@@ -98,4 +98,17 @@ describe('installApiDebugLogger', () => {
       }),
     )
   })
+
+  it('masks headers, query parameters and passwords without changing the request', async () => {
+    originalFetch.mockResolvedValue(Response.json({ resetLink: 'private-response' }))
+    installApiDebugLogger({ apiBaseUrl: '/api', enabled: true })
+    const headers = new Headers({ Authorization: 'Bearer private-header', Accept: 'application/json' })
+    await window.fetch('/api/account?token=private-url', {
+      method: 'PATCH', headers, body: JSON.stringify({ currentPassword: 'private-password' }),
+    })
+    const printed = JSON.stringify([console.log.mock.calls, console.groupCollapsed.mock.calls])
+    expect(printed).not.toContain('private-')
+    expect(printed).toContain('application/json')
+    expect(originalFetch.mock.calls[0][1].headers.get('authorization')).toBe('Bearer private-header')
+  })
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { useSeasonMatrix } from './useSeasonMatrix'
 
-function createMatrix() {
+function createMatrix(extraMatches = []) {
   return useSeasonMatrix({
     season: ref({ roundsCount: 2 }),
     teams: ref([
@@ -17,8 +17,10 @@ function createMatrix() {
     tours: ref([
       {
         stageType: 'REGULAR',
+        published: true,
         matches: [
-          { id: 10, homeTeamId: 1, awayTeamId: 2, homeScore: 2, awayScore: 1 },
+          { id: 10, homeTeamId: 1, awayTeamId: 2, homeScore: 2, awayScore: 1, status: 'VERIFIED' },
+          ...extraMatches,
         ],
       },
     ]),
@@ -40,6 +42,17 @@ describe('useSeasonMatrix', () => {
 
     expect(alphaAgainstBeta.results.map((result) => result.label)).toEqual(['2:1', '—'])
     expect(betaAgainstAlpha.results.map((result) => result.label)).toEqual(['1:2', '—'])
+  })
+
+  it('leaves reopened games pending and frees the slot of a cancelled game', () => {
+    const fixture = { homeTeamId: 2, awayTeamId: 1, homeScore: 4, awayScore: 0 }
+    const { matrixRows } = createMatrix([
+      { ...fixture, id: 11, status: 'VERIFIED', scheduleStatus: 'CANCELLED' },
+      { ...fixture, id: 12, status: 'FINISHED' },
+    ])
+    const row = matrixRows.value[0]
+    expect(row.summary).toMatchObject({ wins: 1, losses: 0, draws: 0 })
+    expect(row.cells[1].results.map(item => [item.matchId, item.label])).toEqual([[10, '2:1'], [12, '—']])
   })
 
   it('derives win and loss summaries from completed matches', () => {

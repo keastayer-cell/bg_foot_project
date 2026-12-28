@@ -1,0 +1,39 @@
+@font-face {
+  font-family: 'Golos Text';
+  src: url('./assets/GolosText.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Oswald';
+  src: url('./assets/Oswald.woff2') format('woff2');
+  font-weight: 200 700;
+  font-display: swap;
+}
+
+:root,
+.variant-4 {
+  --body-font: 'Golos Text', sans-serif;
+  --control-radius: 3px;
+
+  --ink: #15171e;
+  --night: #20232d;
+  --gold: #ffce26;
+  --rule: #c2c7d0;
+  --danger: #a11a2e;
+  --success: #136145;
+}
+
+.variant-4 {
+  --bg: #eef0f4;
+  --accent-bg: #fff5d5;
+  --text: var(--ink);
+  --muted: #565e6e;
+  --brand: #263d75;
+  --line: #e2e5ea;
+  --headline: 'Oswald', 'Golos Text', sans-serif;
+
+  --space: clamp(14px, 1.65vw, 24px);
+  --display: 650 clamp(1.75rem, 3vw, 2.65rem)/1.12 var(--headline);
+  --title: 600 clamp(1.23rem, 2vw, 1.55rem)/1.2 var(--headline);
+}

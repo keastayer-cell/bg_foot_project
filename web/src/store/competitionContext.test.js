@@ -33,3 +33,9 @@ describe('clean filter URLs', () => {
     expect(useCompetitionContext().competitionId.value).toBe('')
   })
 })
+
+it('keeps the season for transfer notifications until the access guard and cabinet read it', () => {
+  const to = { name: 'team-rep-transfers', path: '/team-rep-transfers', query: { season: '12' } }
+  expect(cleanCompetitionUrl(to)).toBeUndefined()
+  expect(to.query.season).toBe('12')
+})

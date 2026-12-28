@@ -33,7 +33,10 @@ import java.util.List;
 import java.util.Optional;
 import java.time.OffsetDateTime;
 
+import org.springframework.web.server.ResponseStatusException;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -77,7 +80,7 @@ class SiteNotificationServiceTest {
     void manualBroadcastCreatesOneRecipientStatePerUser() {
         AppUser first = user(1L, "one@test.local");
         AppUser second = user(2L, "two@test.local");
-        when(appUserRepository.findAll()).thenReturn(List.of(first, second));
+        when(appUserRepository.findAll()).thenReturn(List.of(first, second, first));
         when(notificationRepository.save(any(SiteNotification.class))).thenAnswer(invocation -> {
             SiteNotification notification = invocation.getArgument(0);
             ReflectionTestUtils.setField(notification, "id", 10L);
@@ -94,6 +97,16 @@ class SiteNotificationServiceTest {
         verify(recipientRepository).saveAll(captor.capture());
         assertThat(captor.getValue()).hasSize(2);
         assertThat(captor.getValue()).extracting(item -> item.getUser().getId()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void cannotReadOrAcknowledgeAnotherUsersNotification() {
+        when(recipientRepository.findByIdAndUser_Id(8L, 42L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.markRead(42L, 8L))
+            .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(404));
+        assertThatThrownBy(() -> service.acknowledge(42L, 8L))
+            .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(404));
+        verify(recipientRepository, never()).save(any());
     }
 
     @Test
@@ -114,6 +127,7 @@ class SiteNotificationServiceTest {
 
         assertThat(result.readAt()).isNotNull();
         assertThat(result.acknowledgedAt()).isNotNull();
+        assertThat(service.acknowledge(5L, 8L)).isEqualTo(result);
         verify(recipientRepository).save(recipient);
     }
 
@@ -216,7 +230,7 @@ class SiteNotificationServiceTest {
         when(notificationRepository.existsByEventTypeAndSourceTypeAndSourceId(
             "PLAYER_SUSPENDED_YELLOW", "MATCH_DISCIPLINE_YELLOW_PLAYER_20", 44L
         )).thenReturn(false);
-        when(userTeamScopeRepository.findByTeam_IdAndActiveTrue(10L)).thenReturn(List.of(scope));
+        when(userTeamScopeRepository.findNotificationRecipients(eq(10L), any())).thenReturn(List.of(scope));
         when(templateRepository.findByCodeAndActiveTrue("PLAYER_SUSPENDED_YELLOW")).thenReturn(Optional.of(template));
         when(notificationRepository.save(any(SiteNotification.class))).thenAnswer(invocation -> {
             SiteNotification notification = invocation.getArgument(0);
@@ -251,6 +265,45 @@ class SiteNotificationServiceTest {
 
         verify(notificationRepository, never()).save(any());
         verify(notificationEventService, never()).enqueueSiteNotificationEmail(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void eachScheduleChangeHasOneEmailEvenWithDuplicateRecipients() {
+        var team = new Team();
+        var opponent = new Team();
+        ReflectionTestUtils.setField(team, "id", 10L);
+        ReflectionTestUtils.setField(opponent, "id", 20L);
+        team.setName("Заря");
+        opponent.setName("Волга");
+        var recipient = user(5L, "rep@example.test");
+        var scope = new UserTeamScope();
+        scope.setUser(recipient);
+        scope.setTeam(team);
+        var match = new TourMatch();
+        ReflectionTestUtils.setField(match, "id", 44L);
+        match.setHomeTeam(team);
+        match.setAwayTeam(opponent);
+        match.setScheduleStatus(com.footballstats.backend.domain.MatchScheduleStatus.RESCHEDULED);
+        var template = template("MATCH_SCHEDULE_CHANGED", "Перенос", "{{changeSummary}}");
+        ReflectionTestUtils.setField(template, "emailEnabled", true);
+        ReflectionTestUtils.setField(template, "actionUrlTemplate", "/matches/{{matchId}}");
+        when(templateRepository.findByCodeAndActiveTrue("MATCH_SCHEDULE_CHANGED")).thenReturn(Optional.of(template));
+        when(userTeamScopeRepository.findNotificationRecipients(eq(10L), any())).thenReturn(List.of(scope, scope));
+        var sequence = new java.util.concurrent.atomic.AtomicLong(100);
+        when(notificationRepository.save(any())).thenAnswer(invocation -> {
+            SiteNotification notice = invocation.getArgument(0);
+            ReflectionTestUtils.setField(notice, "id", sequence.incrementAndGet());
+            return notice;
+        });
+        var original = OffsetDateTime.now();
+        for (int i = 1; i <= 2; i++) {
+            match.setKickoffAt(original.plusDays(i));
+            service.notifyMatchScheduleChanged(match, original.plusDays(i - 1), 99L);
+        }
+        var keys = ArgumentCaptor.forClass(Long.class);
+        verify(notificationEventService, org.mockito.Mockito.times(2)).enqueueSiteNotificationEmail(
+            eq("MATCH_SCHEDULE_CHANGED"), eq(recipient), any(), eq("/matches/44"), keys.capture(), eq(99L));
+        assertThat(keys.getAllValues()).containsExactly(101L, 102L);
     }
 
     private SiteNotificationTemplate template(String code, String title, String summary) {

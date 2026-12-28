@@ -7,7 +7,7 @@ describe('account api', () => {
     const api = createAccountApi(request)
 
     await api.get()
-    await api.update({ email: 'new@example.com', name: 'Новое имя' })
+    await api.update({ email: 'new@example.com', name: 'Новое имя', currentPassword: 'current' })
     await api.changePassword({ currentPassword: 'old-pass', newPassword: 'new-pass' })
     await api.logoutAll()
     await api.getNotificationSettings()
@@ -16,7 +16,7 @@ describe('account api', () => {
     expect(request).toHaveBeenNthCalledWith(1, '/api/account', { method: 'GET' })
     expect(request).toHaveBeenNthCalledWith(2, '/api/account', {
       method: 'PATCH',
-      body: JSON.stringify({ email: 'new@example.com', name: 'Новое имя' }),
+      body: JSON.stringify({ email: 'new@example.com', name: 'Новое имя', currentPassword: 'current' }),
     })
     expect(request).toHaveBeenNthCalledWith(3, '/api/account/password', {
       method: 'POST',

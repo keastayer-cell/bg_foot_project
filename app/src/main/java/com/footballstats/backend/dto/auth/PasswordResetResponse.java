@@ -6,13 +6,11 @@ public class PasswordResetResponse {
 
     private Long userId;
     private String email;
-    private String resetPath;
     private OffsetDateTime expiresAt;
 
-    public PasswordResetResponse(Long userId, String email, String resetPath, OffsetDateTime expiresAt) {
+    public PasswordResetResponse(Long userId, String email, OffsetDateTime expiresAt) {
         this.userId = userId;
         this.email = email;
-        this.resetPath = resetPath;
         this.expiresAt = expiresAt;
     }
 
@@ -22,10 +20,6 @@ public class PasswordResetResponse {
 
     public String getEmail() {
         return email;
-    }
-
-    public String getResetPath() {
-        return resetPath;
     }
 
     public OffsetDateTime getExpiresAt() {

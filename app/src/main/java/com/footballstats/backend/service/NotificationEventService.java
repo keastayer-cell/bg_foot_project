@@ -35,6 +35,8 @@ public class NotificationEventService {
     private final HttpClient httpClient;
     private final boolean mailerTriggerEnabled;
     private final URI mailerTriggerUri;
+    @Value("${MAILER_INTERNAL_TOKEN:}")
+    private String mailerInternalToken = "";
     private final String publicWebUrl;
 
     public NotificationEventService(
@@ -215,7 +217,7 @@ public class NotificationEventService {
     }
 
     private void triggerMailerAfterCommit(boolean triggerImmediately) {
-        if (!mailerTriggerEnabled || !triggerImmediately) {
+        if (!mailerTriggerEnabled || !triggerImmediately || mailerInternalToken.isBlank()) {
             return;
         }
 
@@ -237,6 +239,7 @@ public class NotificationEventService {
             HttpRequest request = HttpRequest.newBuilder(mailerTriggerUri)
                 .timeout(Duration.ofSeconds(3))
                 .header("Content-Type", "application/json")
+                .header("X-Internal-Token", mailerInternalToken)
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))
                 .build();
 

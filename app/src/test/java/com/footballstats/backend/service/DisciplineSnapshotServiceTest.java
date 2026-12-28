@@ -30,6 +30,17 @@ class DisciplineSnapshotServiceTest {
         assertThat(state.remaining).isZero();
     }
 
+    @Test void gamesDuringFreeAgencyDoNotServeBan() {
+        Map<String,Object> release = Map.of("competition_id",1L,"player_id",7L,"team_id",1L,
+            "event_order",3,"created_at",OffsetDateTime.parse("2026-09-01T18:00:00Z"));
+        Map<String,Object> admit = Map.of("competition_id",1L,"player_id",7L,"team_id",3L,
+            "event_order",4,"created_at",OffsetDateTime.parse("2026-09-03T18:00:00Z"));
+        var games = List.of(match(1,1,1,2),match(2,1,1,4),match(3,1,3,4),match(4,1,3,4));
+        var state = DisciplineSnapshotService.replay(games,List.of(card(1,0,1)),List.of(release,admit)).get("1:7");
+        assertThat(state.team).isEqualTo(3L);
+        assertThat(state.remaining).isOne();
+    }
+
     private Map<String,Object> match(long id,long competition,long home,long away) {
         return Map.of("id",id,"competition_id",competition,"home_team_id",home,"away_team_id",away,
             "kickoff_at",OffsetDateTime.parse("2026-09-"+String.format("%02d",id)+"T12:00:00Z"),
@@ -62,5 +73,29 @@ class DisciplineSnapshotServiceTest {
         var state=DisciplineSnapshotService.replay(List.of(match(1,1,1,2),match(2,1,1,2)),
             List.of(card(1,1,0),card(2,1,0)),List.of(decision(0))).get("1:7");
         assertThat(state.remaining).isZero(); assertThat(state.totalYellow).isEqualTo(2);
+    }
+
+    @Test void cupAddsYellowAndRedBansWhileChampionshipResetsCycle() {
+        var cards = List.of(card(1,1,0), card(2,2,1));
+        var first = new HashMap<>(match(1,1,1,2));
+        var second = new HashMap<>(match(2,1,1,2));
+        var league = DisciplineSnapshotService.replay(List.of(first,second),cards,List.of()).get("1:7");
+        assertThat(league.remaining).isEqualTo(2);
+        assertThat(league.cycle).isZero();
+        first.put("competition_type","CUP");
+        second.put("competition_type","CUP");
+        var cup = DisciplineSnapshotService.replay(List.of(first,second),cards,List.of()).get("1:7");
+        assertThat(cup.remaining).isEqualTo(3);
+        assertThat(cup.cycle).isOne();
+        assertThat(cup.totalYellow).isEqualTo(3);
+        assertThat(cup.totalRed).isOne();
+    }
+
+    @Test void disabledThresholdKeepsYellowStatisticsWithoutBan() {
+        var game = new HashMap<>(match(1,1,1,2));
+        game.put("threshold",0);
+        var state = DisciplineSnapshotService.replay(List.of(game),List.of(card(1,1,0)),List.of()).get("1:7");
+        assertThat(state.totalYellow).isOne();
+        assertThat(state.remaining).isZero();
     }
 }

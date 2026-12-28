@@ -4,7 +4,7 @@
       <span>Сезон</span>
       <select :value="seasonId" :disabled="disabled || !seasons.length" @change="$emit('update:seasonId', $event.target.value)">
         <option v-if="!seasons.length" value="">— сезоны не найдены —</option>
-        <option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}</option>
+        <option v-for="season in seasons" :key="season.id" :value="String(season.id)">{{ season.name }}{{ season.status === 'CLOSED' ? ' · Архив' : '' }}</option>
       </select>
     </label>
     <label v-if="showCompetition">

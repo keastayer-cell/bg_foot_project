@@ -21,7 +21,14 @@
       </div>
 
       <section class="honors-block">
-        <header><div><h4>Награды и призёры</h4><p>Название награды можно изменить или добавить собственную.</p></div><button class="btn-ghost btn-sm" type="button" @click="addAward">Добавить награду</button></header>
+        <header><div><h4>Награды и призёры</h4><p>Призёры определяются после завершения турнира. Остальные номинации можно изменить.</p></div><button class="btn-ghost btn-sm" type="button" @click="addAward">Добавить награду</button></header>
+        <div class="honors-auto-award">
+          <span>Призёры</span>
+          <div v-if="podium.length">
+            <strong v-for="award in podium" :key="award.code">{{ award.title }} · {{ award.winnerName }}</strong>
+          </div>
+          <div v-else><small>Места появятся по итогам таблицы или решающих матчей.</small></div>
+        </div>
         <div class="honors-award-list">
           <div v-for="(award, index) in manualAwards" :key="award.localId" class="honors-award-row">
             <input v-model.trim="award.title" type="text" aria-label="Название награды" placeholder="Название награды" />
@@ -49,11 +56,11 @@
       </section>
 
       <section class="honors-block">
-        <header><div><h4>Символическая сборная</h4><p>Вратарь добавляется автоматически, остальные линии задаются числами через дефис.</p></div></header>
+        <header><div><h4>Символическая сборная</h4><p>Для публикации выберите всех игроков или оставьте сборную пустой. Неполный состав можно сохранить в черновике.</p></div></header>
         <div class="honors-formation-bar">
           <label>Схема<input v-model.trim="formation" type="text" :placeholder="editor.playersOnField <= 5 ? '1-2-1' : '4-4-2'" /></label>
           <button class="btn-ghost" type="button" @click="buildFormation">Построить схему</button>
-          <span>Всего мест: {{ slots.length }}</span>
+          <span>Выбрано {{ filledSlots.length }} из {{ editor.playersOnField }}</span>
         </div>
         <div v-if="slots.length" class="honors-lineup-editor">
           <div v-for="(slot, index) in slots" :key="slot.localId" class="honors-slot-row">
@@ -106,7 +113,6 @@ const success = ref('')
 let localId = 0
 
 const defaultAwards = [
-  ['CHAMPION', 'Чемпион', 'TEAM'], ['SILVER', 'Серебряный призёр', 'TEAM'], ['BRONZE', 'Бронзовый призёр', 'TEAM'],
   ['BEST_PLAYER', 'Лучший игрок', 'PLAYER'], ['BEST_GOALKEEPER', 'Лучший вратарь', 'PLAYER'],
   ['BEST_DEFENDER', 'Лучший защитник', 'PLAYER'], ['BEST_MIDFIELDER', 'Лучший полузащитник', 'PLAYER'], ['BEST_FORWARD', 'Лучший нападающий', 'PLAYER'],
 ]
@@ -116,38 +122,67 @@ const topScorersLabel = computed(() => {
   return rows.length ? rows.map((award) => `${award.winnerName} · ${award.statValue} гол.`).join(', ') : 'Рассчитается после сохранения'
 })
 
-watch(seasonId, async () => {
+const podiumCodes = new Set(['CHAMPION', 'SILVER', 'BRONZE'])
+const podium = computed(() => (editor.value?.awards || []).filter(award => podiumCodes.has(award.code)))
+const filledSlots = computed(() => slots.value.filter(slot => slot.playerId))
+let builtFormation = ''
+
+watch(seasonId, async (id, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
   competitionId.value = ''; editor.value = null; competitions.value = []
-  if (!seasonId.value) return
-  try { competitions.value = await api.list(seasonId.value) } catch (err) { error.value = err.message || 'Не удалось загрузить соревнования.' }
-})
-
-watch(competitionId, async () => {
-  editor.value = null
-  if (!competitionId.value) return
-  await loadEditor()
-})
-
-async function loadEditor() {
-  loading.value = true; error.value = ''; success.value = ''
+  error.value = ''; success.value = ''
+  if (!id) return
   try {
-    editor.value = await api.honors(seasonId.value, competitionId.value)
-    published.value = Boolean(editor.value.published)
-    formation.value = editor.value.formation || ''
-    const existing = (editor.value.awards || []).filter((award) => award.code !== 'TOP_SCORER')
-    manualAwards.value = (existing.length ? existing.map((award) => [award.code, award.title, award.winnerType, award.playerId || award.teamId]) : defaultAwards)
-      .map(([code, title, winnerType, winnerId]) => ({ localId: ++localId, code, title, winnerType, winnerId: winnerId ? String(winnerId) : '' }))
-    slots.value = (editor.value.slots || []).map((slot) => ({ ...slot, localId: ++localId, playerId: String(slot.playerId) }))
-    if (!slots.value.length) buildFormation()
-  } catch (err) { error.value = err.message || 'Не удалось загрузить награды.' }
-  finally { loading.value = false }
+    const list = await api.list(id)
+    if (current) competitions.value = list
+  } catch (err) {
+    if (current) error.value = err.message || 'Не удалось загрузить соревнования.'
+  }
+})
+
+watch(competitionId, async (id, _, onCleanup) => {
+  let current = true
+  onCleanup(() => { current = false })
+  editor.value = null
+  loading.value = Boolean(id); error.value = ''; success.value = ''
+  if (!id) return
+  try {
+    const data = await api.honors(seasonId.value, id)
+    if (current) applyEditor(data)
+  } catch (err) {
+    if (current) error.value = err.message || 'Не удалось загрузить награды.'
+  } finally {
+    if (current) loading.value = false
+  }
+})
+
+function applyEditor(data) {
+  editor.value = data
+  published.value = Boolean(data.published)
+  formation.value = data.formation || ''
+  const existing = (data.awards || []).filter(award => award.code !== 'TOP_SCORER' && !podiumCodes.has(award.code))
+  const missing = defaultAwards.filter(([code]) => !existing.some(award => award.code === code))
+  manualAwards.value = [
+    ...existing.map(award => [award.code, award.title, award.winnerType, award.playerId || award.teamId]),
+    ...missing,
+  ].map(([code, title, winnerType, winnerId]) => ({ localId: ++localId, code, title, winnerType, winnerId: winnerId ? String(winnerId) : '' }))
+  slots.value = []
+  buildFormation()
+  for (const saved of data.slots || []) {
+    const slot = slots.value.find(item => !item.playerId && item.xPercent === saved.xPercent && item.yPercent === saved.yPercent)
+      || slots.value.find(item => !item.playerId)
+    if (slot) Object.assign(slot, saved, { playerId: String(saved.playerId) })
+    else slots.value.push({ ...saved, localId: ++localId, playerId: String(saved.playerId) })
+  }
 }
 
 function addAward() { manualAwards.value.push({ localId: ++localId, code: null, title: '', winnerType: 'PLAYER', winnerId: '' }) }
 
 function buildFormation() {
-  const lines = formation.value.split('-').map(Number).filter((value) => Number.isInteger(value) && value > 0 && value <= 8)
-  if (!lines.length) { error.value = 'Укажите схему числами через дефис, например 4-4-2 или 1-2-1.'; return }
+  const keeperOnly = editor.value.playersOnField === 1 && formation.value === '0'
+  const lines = keeperOnly ? [] : formation.value.split('-').map(Number)
+  if (!keeperOnly && !/^[1-8](-[1-8])*$/.test(formation.value)) { error.value = 'Укажите схему числами через дефис, например 4-4-2 или 1-2-1.'; return }
   const expected = Number(editor.value?.playersOnField || 0)
   if (lines.reduce((sum, value) => sum + value, 1) !== expected) { error.value = `Схема должна содержать ${expected} игроков вместе с вратарём.`; return }
   error.value = ''
@@ -159,6 +194,7 @@ function buildFormation() {
       result.push({ localId: ++localId, playerId: previous.shift() || '', positionLabel: lineIndex === lines.length - 1 ? 'НАП' : lineIndex === 0 ? 'ЗАЩ' : 'ПЗ', xPercent: Math.round((index + 1) * 100 / (count + 1)), yPercent: y, sortOrder: result.length * 10 + 10 })
     }
   })
+  builtFormation = formation.value
   slots.value = result
 }
 
@@ -178,18 +214,28 @@ function playerOptions(currentId = '', excludeUsed = false) {
 }
 
 async function save() {
-  const invalidAward = manualAwards.value.find((award) => award.title && !award.winnerId)
-  if (invalidAward) { error.value = `Выберите победителя для награды «${invalidAward.title}».`; return }
+  success.value = ''
+  if (manualAwards.value.some(award => award.winnerId && !award.title)) {
+    error.value = 'Введите название награды для выбранного победителя.'
+    return
+  }
+  if (filledSlots.value.length && formation.value !== builtFormation) {
+    error.value = 'Постройте схему после изменения расстановки.'
+    return
+  }
+  if (published.value && filledSlots.value.length && filledSlots.value.length !== editor.value.playersOnField) {
+    error.value = 'Заполните сборную полностью или снимите отметку публикации для сохранения черновика.'
+    return
+  }
   busy.value = true; error.value = ''; success.value = ''
   try {
-    editor.value = await api.saveHonors(seasonId.value, competitionId.value, {
+    const saved = await api.saveHonors(seasonId.value, competitionId.value, {
       published: published.value,
       formation: formation.value,
       awards: manualAwards.value.filter((award) => award.title && award.winnerId).map((award, index) => ({ code: award.code, title: award.title, winnerType: award.winnerType, winnerId: Number(award.winnerId), sortOrder: (index + 1) * 10 })),
-      slots: slots.value.filter((slot) => slot.playerId).map((slot, index) => ({ playerId: Number(slot.playerId), positionLabel: slot.positionLabel, xPercent: slot.xPercent, yPercent: slot.yPercent, sortOrder: (index + 1) * 10 })),
+      slots: filledSlots.value.map((slot, index) => ({ playerId: Number(slot.playerId), positionLabel: slot.positionLabel, xPercent: slot.xPercent, yPercent: slot.yPercent, sortOrder: (index + 1) * 10 })),
     })
-    success.value = published.value ? 'Награды сохранены и опубликованы в Зале славы.' : 'Награды сохранены как черновик.'
-    await loadEditor()
+    applyEditor(saved)
     success.value = published.value ? 'Награды сохранены и опубликованы в Зале славы.' : 'Награды сохранены как черновик.'
   } catch (err) { error.value = err.message || 'Не удалось сохранить награды.' }
   finally { busy.value = false }
@@ -197,7 +243,7 @@ async function save() {
 
 onMounted(async () => {
   try {
-    seasons.value = await request('/api/seasons?active_flag=0', { method: 'GET' })
+    seasons.value = await request('/api/seasons?active_flag=1', { method: 'GET' })
     if (seasons.value.length) seasonId.value = String(seasons.value[0].id)
   } catch (err) { error.value = err.message || 'Не удалось загрузить сезоны.' }
 })

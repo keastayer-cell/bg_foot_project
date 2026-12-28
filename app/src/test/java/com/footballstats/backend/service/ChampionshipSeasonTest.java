@@ -24,13 +24,13 @@ import static org.assertj.core.api.Assertions.*;
     """)
 class ChampionshipSeasonTest {
     @Autowired SeasonService seasons;
+    @Autowired CompetitionPodium podium;
     @Autowired CompetitionService competitions;
     @Autowired TeamRepository teams;
     @Autowired TourRepository tours;
     @Autowired TourService fixtures;
     @Autowired MatchProtocolService protocols;
     @Autowired SeasonPlayoffService playoffs;
-    @Autowired SeasonPlayoffConfigRepository configs;
     @Autowired SeasonPlayoffTieRepository ties;
     @Autowired PlayoffProgressionService progression;
     @Autowired EntityManager em;
@@ -62,7 +62,7 @@ class ChampionshipSeasonTest {
         referee.setBirthDate(java.time.LocalDate.of(1994, 5, 10));
         Long refereeId = referees.save(referee).getId();
         Long season = seasons.createSeason("Открытый чемпионат", 1, false, null, null, SeasonStatus.ACTIVE,
-            25, 11, null, null, false, null, List.of(refereeId), 3, 1, 2, null).getId();
+            25, 11, null, null, false, null, null, List.of(refereeId), 3, 1, 2, null).getId();
         var ids = new ArrayList<Long>();
         for (String name : List.of("Волна", "Рубин")) {
             var team = new Team();
@@ -136,7 +136,10 @@ class ChampionshipSeasonTest {
             MatchProtocol protocol = new MatchProtocol();
             protocol.setMatch(game);
             protocol.setStatus(MatchProtocolStatus.VERIFIED);
+            protocol.setHomeScore(2);
+            protocol.setAwayScore(1);
             em.persist(protocol);
+            game.setProtocol(protocol);
             int order = 0;
             for (var eventType : List.of(MatchEventType.GOAL, MatchEventType.PENALTY_GOAL,
                     MatchEventType.OWN_GOAL, MatchEventType.MISSED_PENALTY, MatchEventType.YELLOW_CARD)) {
@@ -150,10 +153,17 @@ class ChampionshipSeasonTest {
             }
             int previous = type == CompetitionType.CUP ? 2 : 0;
             assertThat(players.getPlayer(player.getId()).goals()).isEqualTo(previous);
+            assertThat(competitionStats.playerStats(tournament.getId())).isEmpty();
             round.setPublished(true);
             game.setScheduleStatus(MatchScheduleStatus.CANCELLED);
             assertThat(players.getPlayer(player.getId()).goals()).isEqualTo(previous);
+            assertThat(competitionStats.playerStats(tournament.getId())).isEmpty();
             game.setScheduleStatus(MatchScheduleStatus.COMPLETED);
+            round.setActive(false);
+            assertThat(competitionStats.playerStats(tournament.getId())).isEmpty();
+            round.setActive(true);
+            assertThat(competitionStats.playerStats(tournament.getId()).getFirst().goals()).isEqualTo(2);
+            assertThat(seasonStats.getSeasonPlayerStats(season.getId())).hasSize(type == CompetitionType.CUP ? 0 : 1);
             assertThat(players.getPlayer(player.getId()).goals()).isEqualTo(previous + 2);
         }
         var career = players.getPlayer(player.getId());
@@ -173,7 +183,7 @@ class ChampionshipSeasonTest {
     @org.junit.jupiter.params.provider.CsvSource({"2,0,SECOND_YELLOW_RED", "1,1,RED_CARD"})
     void dismissalCountsOnceAndBlocksNextGame(int yellow, int red, MatchEventType cause) throws Exception {
         Long season = seasons.createSeason("Дисциплина", 2, false, null, null, SeasonStatus.ACTIVE,
-            25, 11, null, null, false, null, List.of(), 2, 1, 1, null).getId();
+            25, 11, null, null, false, null, null, List.of(), 2, 1, 1, null).getId();
         var ids = new ArrayList<Long>();
         for (String name : List.of("Сокол", "Олимп")) {
             var team = new Team();
@@ -254,7 +264,7 @@ class ChampionshipSeasonTest {
             "Кубок", null, 25, 18, 11, 1, 1, false, 1, false, null, true, 3, 1, 2, ids), null).id();
         competitions.draw(season, cup, ids, null);
         var tie = competitions.confirmDraw(season, cup, null).ties().getFirst();
-        var data = competitions.scheduleTie(season, cup, tie.id(), List.of(time), null);
+        var data = competitions.scheduleTie(season, cup, tie.id(), List.of(time.minusDays(1)), null);
         Long id = data.ties().stream().filter(item -> item.id().equals(tie.id())).findFirst().orElseThrow().matches().getFirst().id();
         em.flush();
         em.clear();
@@ -290,7 +300,7 @@ class ChampionshipSeasonTest {
     @ValueSource(ints = {4, 8, 16})
     void playsThroughBronzeAndFinalWithoutDemo(int size) {
         Long season = seasons.createSeason("Первенство " + size, 1, true, size, null, SeasonStatus.ACTIVE,
-            25, 11, null, null, true, null, List.of(), 3, 1, 2, null).getId();
+            25, 11, null, null, true, new SeasonPlayoffService.LegCounts(1, 1, 2, 1, 1), null, List.of(), 3, 1, 2, null).getId();
         List<Long> ids = new ArrayList<>();
         for (int i = 1; i <= size; i++) {
             Team team = new Team();
@@ -301,7 +311,6 @@ class ChampionshipSeasonTest {
         seasons.replaceSeasonTeams(season, ids, null);
         competitions.createChampionship(season, "Чемпионат", null);
         seasons.initializeChampionship(season, null);
-        configs.findBySeason_Id(season).orElseThrow().setSemifinalLegs(2);
         var regular = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "REGULAR");
         if (size == 4) cupCorrection(season, ids);
         List<Long> rotation = new ArrayList<>(ids);
@@ -349,8 +358,204 @@ class ChampionshipSeasonTest {
         assertThat(result).hasSize(size).allMatch(t -> t.getWinnerTeam() != null);
         assertThat(result.getFirst().getBracket().getStatus()).isEqualTo("COMPLETED");
         assertThat(seasons.getSeason(season).getStatus()).isEqualTo(SeasonStatus.ACTIVE);
+        var places = podium.resolve(competitions.ensureChampionship(season, null));
+        assertThat(places).hasSize(3);
+        for (var tie : result) {
+            if ("FINAL".equals(tie.getRoundCode())) assertThat(places.getFirst().team().getId()).isEqualTo(tie.getWinnerTeam().getId());
+            if ("THIRD_PLACE".equals(tie.getRoundCode())) assertThat(places.getLast().team().getId()).isEqualTo(tie.getWinnerTeam().getId());
+        }
         Long previous = semi;
         assertThatThrownBy(() -> protocols.reopenVerifiedProtocol(previous, null))
             .isInstanceOf(ResponseStatusException.class).hasMessageContaining("следующий матч");
+    }
+
+    private Long smallBracket(boolean bronze) {
+        Long season = seasons.createSeason("Проверка сетки", 1, true, 4, null, SeasonStatus.ACTIVE,
+            25, 11, null, null, bronze, null, null, List.of(), 3, 1, 2, null).getId();
+        var ids = new ArrayList<Long>();
+        for (String name : List.of("Атлетик", "Волга", "Заря", "Рубин")) {
+            Team team = new Team();
+            team.setName(name);
+            ids.add(teams.save(team).getId());
+        }
+        seasons.replaceSeasonTeams(season, ids, null);
+        competitions.createChampionship(season, "Чемпионат", null);
+        seasons.initializeChampionship(season, null);
+        var regular = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "REGULAR").getFirst();
+        firstRegular = play(regular, ids.get(0), ids.get(3), 2, 0);
+        play(regular, ids.get(1), ids.get(2), 1, 0);
+        playoffs.completeRegularSeason(season, null);
+        em.flush();
+        em.clear();
+        return season;
+    }
+
+    @org.junit.jupiter.api.Test
+    void correctedSemifinalChangesBothDestinationsBeforeScheduling() {
+        Long season = smallBracket(true);
+        var semi = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "PLAYOFF").getFirst();
+        var tie = ties.findAllDetailedBySeasonId(season).getFirst();
+        Long home = tie.getHomeTeam().getId(), away = tie.getAwayTeam().getId();
+        Long game = play(semi, home, away, 1, 1);
+        progression.penalties(season, tie.getId(), 4, 5);
+        protocols.reopenVerifiedProtocol(game, null);
+        em.flush();
+        em.clear();
+        var reopened = ties.findAllDetailedBySeasonId(season);
+        assertThat(reopened.getFirst().getWinnerTeam()).isNull();
+        assertThat(reopened.getFirst().getHomePenaltyScore()).isNull();
+        assertThat(reopened.getFirst().getAwayPenaltyScore()).isNull();
+        assertThat(reopened.getFirst().getAggregateHomeScore()).isNull();
+        assertThat(reopened.get(2).getHomeTeam()).isNull();
+        assertThat(reopened.get(3).getHomeTeam()).isNull();
+        protocols.upsertProtocol(game, MatchProtocolStatus.VERIFIED, 2, 1, false, false,
+            null, null, null, null, null, null, null, List.of(), null, true);
+        em.flush();
+        em.clear();
+        var corrected = ties.findAllDetailedBySeasonId(season);
+        assertThat(corrected.get(2).getHomeTeam().getId()).isEqualTo(home);
+        assertThat(corrected.get(3).getHomeTeam().getId()).isEqualTo(away);
+    }
+
+    @org.junit.jupiter.api.Test
+    void finalWithoutBronzeCanBeReopenedAfterShootout() {
+        Long season = smallBracket(false);
+        var rounds = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "PLAYOFF");
+        var draw = ties.findAllDetailedBySeasonId(season);
+        assertThat(draw).hasSize(3);
+        for (var tie : draw.subList(0, 2)) {
+            play(rounds.getFirst(), tie.getAwayTeam().getId(), tie.getHomeTeam().getId(), 0, 1);
+        }
+        var last = ties.findAllDetailedBySeasonId(season).getLast();
+        Long home = last.getHomeTeam().getId(), away = last.getAwayTeam().getId();
+        var game = play(rounds.getLast(), away, home, 2, 2);
+        progression.penalties(season, last.getId(), 4, 5);
+        em.flush();
+        em.clear();
+        var won = ties.findAllDetailedBySeasonId(season).getLast();
+        assertThat(won.getWinnerTeam().getId()).isEqualTo(away);
+        assertThat(won.getAggregateAwayScore()).isEqualTo(2);
+        assertThat(podium.resolve(competitions.ensureChampionship(season, null)))
+            .extracting(place -> place.team().getId()).containsExactly(away, home);
+        assertThat(won.getBracket().getStatus()).isEqualTo("COMPLETED");
+        protocols.reopenVerifiedProtocol(game, null);
+        em.flush();
+        em.clear();
+        var reset = ties.findAllDetailedBySeasonId(season).getLast();
+        assertThat(reset.getBracket().getStatus()).isEqualTo("READY");
+        assertThat(reset.getWinnerTeam()).isNull();
+        assertThat(reset.getAwayPenaltyScore()).isNull();
+    }
+
+    @org.junit.jupiter.api.Test
+    void unsupportedSizeFailsBeforeSavingBracket() {
+        assertThatThrownBy(() -> seasons.createSeason("Сетка", 1, true, 32, null, SeasonStatus.ACTIVE,
+            25, 11, null, null, false, null, null, List.of(), 3, 1, 2, null))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("2, 4, 8 или 16");
+    }
+
+    @org.junit.jupiter.api.Test
+    void cannotSubmitPenaltiesBeforeGames() {
+        Long season = smallBracket(false);
+        var tie = ties.findAllDetailedBySeasonId(season).getFirst();
+        assertThatThrownBy(() -> progression.penalties(season, tie.getId(), 4, 3))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("равном общем счёте");
+    }
+
+    @org.junit.jupiter.api.Test
+    void tiedShootoutCannotAdvanceAnyone() {
+        Long season = smallBracket(false);
+        var tie = ties.findAllDetailedBySeasonId(season).getFirst();
+        var semi = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "PLAYOFF").getFirst();
+        play(semi, tie.getHomeTeam().getId(), tie.getAwayTeam().getId(), 1, 1);
+        assertThatThrownBy(() -> progression.penalties(season, tie.getId(), 4, 4))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("неравный");
+        assertThat(ties.findById(tie.getId()).orElseThrow().getWinnerTeam()).isNull();
+    }
+
+    private Long firstRegular;
+
+    @org.junit.jupiter.api.Test
+    void regularCorrectionMustKeepSeeding() {
+        Long season = smallBracket(false);
+        var firstSeed = ties.findAllDetailedBySeasonId(season).getFirst().getHomeTeam().getId();
+        protocols.upsertProtocol(firstRegular, MatchProtocolStatus.VERIFIED, 3, 0, false, false,
+            null, null, null, null, null, null, null, List.of(), null, true);
+        em.flush();
+        em.clear();
+        assertThat(ties.findAllDetailedBySeasonId(season).getFirst().getHomeTeam().getId()).isEqualTo(firstSeed);
+        assertThatThrownBy(() -> protocols.upsertProtocol(firstRegular, MatchProtocolStatus.VERIFIED, 0, 3, false, false,
+            null, null, null, null, null, null, null, List.of(), null, true))
+            .isInstanceOf(ResponseStatusException.class).hasMessageContaining("посев");
+    }
+
+    @org.junit.jupiter.api.Test
+    void drawLocksLegCounts() {
+        Long season = smallBracket(true);
+        assertThat(playoffs.isDrawn(season)).isTrue();
+        var config = playoffs.getSeasonPlayoffConfig(season);
+        assertThat(config.finalLegs()).isOne();
+        assertThatThrownBy(() -> playoffs.syncSeasonPlayoffConfig(season, true, 4, true,
+            new SeasonPlayoffService.LegCounts(1, 1, 1, 2, 1), null)).hasMessageContaining("формат");
+    }
+
+    @org.junit.jupiter.api.Test
+    void cancelledLegCanBeRestoredUntilReplaced() {
+        Long season = smallBracket(false);
+        var semi = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "PLAYOFF").getFirst();
+        var tie = ties.findAllDetailedBySeasonId(season).getFirst();
+        Long home = tie.getHomeTeam().getId(), away = tie.getAwayTeam().getId();
+        var at = time.plusDays(1);
+        Long game = fixtures.createMatch(semi.getId(), home, away, at, null).getId();
+        for (var status : List.of(MatchScheduleStatus.CANCELLED, MatchScheduleStatus.SCHEDULED, MatchScheduleStatus.CANCELLED)) {
+            fixtures.updateMatchSchedule(semi.getId(), game, status, at, null, "Поле затоплено", null);
+            em.flush();
+            em.clear();
+        }
+        play(semi, away, home, 0, 2);
+        assertThat(ties.findById(tie.getId()).orElseThrow().getWinnerTeam().getId()).isEqualTo(home);
+        assertThatThrownBy(() -> fixtures.updateMatchSchedule(semi.getId(), game, MatchScheduleStatus.SCHEDULED,
+            at, null, null, null)).hasMessageContaining("уже назначены");
+    }
+
+    @org.junit.jupiter.api.Test
+    void cannotRestoreAfterParticipantsChange() {
+        Long season = smallBracket(false);
+        var rounds = tours.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(season, "PLAYOFF");
+        var draw = ties.findAllDetailedBySeasonId(season);
+        var semi = draw.getFirst();
+        Long first = play(rounds.getFirst(), semi.getHomeTeam().getId(), semi.getAwayTeam().getId(), 2, 0);
+        var other = draw.get(1);
+        play(rounds.getFirst(), other.getHomeTeam().getId(), other.getAwayTeam().getId(), 2, 0);
+        var last = rounds.getLast().getId();
+        var at = time.plusDays(2);
+        Long game = fixtures.createMatch(last, semi.getHomeTeam().getId(), other.getHomeTeam().getId(), at, null).getId();
+        fixtures.updateMatchSchedule(last, game, MatchScheduleStatus.CANCELLED, at, null, "Поле затоплено", null);
+        em.flush();
+        em.clear();
+        protocols.upsertProtocol(first, MatchProtocolStatus.VERIFIED, 0, 2, false, false,
+            null, null, null, null, null, null, null, List.of(), null, true);
+        em.flush();
+        em.clear();
+        assertThatThrownBy(() -> fixtures.updateMatchSchedule(last, game, MatchScheduleStatus.SCHEDULED,
+            at, null, null, null)).hasMessageContaining("пару этого раунда");
+    }
+
+    @org.junit.jupiter.api.Test
+    void lockedDrawAndStageAreExposedForDesktop() {
+        Long season = smallBracket(false);
+        var response = seasonApi.listSeasons(1).getBody().stream()
+            .filter(item -> item.id().equals(season)).findFirst().orElseThrow();
+        assertThat(response.playoffDrawn()).isTrue();
+        assertThat(response.playoffLegs().semifinal()).isOne();
+        assertThat(matchApi.getMatch(firstRegular).getBody().stageType()).isEqualTo("REGULAR");
+        assertThatThrownBy(() -> protocols.reopenVerifiedProtocol(firstRegular, null))
+            .isInstanceOf(ResponseStatusException.class).hasMessageContaining("посев");
+    }
+
+    @org.junit.jupiter.api.Test
+    void legCountsCannotExceedTwo() {
+        assertThatThrownBy(() -> new SeasonPlayoffService.LegCounts(1, 1, 3, 1, 1))
+            .isInstanceOf(IllegalArgumentException.class);
     }
 }

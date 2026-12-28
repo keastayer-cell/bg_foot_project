@@ -1,19 +1,4 @@
-:root {
-	color-scheme: dark;
-	--bg: #0b1023;
-	--bg-soft: #131a34;
-	--line: rgba(255, 255, 255, 0.14);
-	--text: #eef1ff;
-	--muted: #b6bdd8;
-	--brand: #61e8a2;
-	--brand-strong: #2fcd7f;
-	--field-bg: linear-gradient(180deg, rgba(22, 31, 67, 0.96), rgba(14, 21, 47, 0.98));
-	--field-bg-hover: linear-gradient(180deg, rgba(25, 36, 76, 0.98), rgba(16, 25, 54, 1));
-	--field-border: rgba(124, 163, 255, 0.28);
-	--field-border-strong: rgba(97, 232, 162, 0.62);
-	--field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 18px rgba(5, 10, 28, 0.16);
-}
-
+/* Shared structure. Colour and control states are defined by the active theme. */
 * {
 	box-sizing: border-box;
 }
@@ -21,38 +6,10 @@
 body {
 	margin: 0;
 	font-family: "Segoe UI", "Inter", sans-serif;
-	color: var(--text);
-	background: linear-gradient(180deg, #0b1023 0%, #080b19 100%);
 	position: relative;
 }
 
-body::before {
-	content: "";
-	position: fixed;
-	inset: 0;
-	z-index: -2;
-	background-image:
-		linear-gradient(180deg, rgba(8, 12, 30, 0.9), rgba(8, 10, 24, 0.94)),
-		url("./assets/bogorodsk-bg.svg");
-	background-size: cover, cover;
-	background-position: center, center;
-	background-repeat: no-repeat, no-repeat;
-	filter: saturate(0.95) contrast(1.03);
-}
-
-body::after {
-	content: "";
-	position: fixed;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	background:
-		radial-gradient(70% 70% at 50% 12%, rgba(65, 95, 225, 0.08), rgba(10, 14, 32, 0) 70%),
-		linear-gradient(180deg, rgba(9, 13, 32, 0.18), rgba(8, 11, 25, 0.36));
-}
-
 a {
-	color: inherit;
 	text-decoration: none;
 }
 
@@ -80,7 +37,6 @@ a {
 }
 
 .auth-profile-btn small {
-	color: var(--muted);
 	font-size: 0.72rem;
 	font-weight: 600;
 }
@@ -96,9 +52,6 @@ a {
 	align-items: flex-end;
 	gap: 24px;
 	padding: clamp(24px, 4vw, 46px);
-	background:
-		radial-gradient(circle at 85% 15%, rgba(97, 232, 162, 0.13), transparent 34%),
-		linear-gradient(135deg, rgba(25, 37, 78, 0.98), rgba(10, 16, 38, 0.98));
 }
 
 .account-hero h1 {
@@ -107,7 +60,6 @@ a {
 }
 
 .account-kicker {
-	color: var(--brand);
 	font-size: 0.78rem;
 	font-weight: 800;
 	letter-spacing: 0.12em;
@@ -123,10 +75,6 @@ a {
 
 .account-role-chip {
 	padding: 8px 12px;
-	border: 1px solid rgba(97, 232, 162, 0.3);
-	border-radius: 999px;
-	background: rgba(97, 232, 162, 0.1);
-	color: #b8f8d7;
 	font-weight: 700;
 }
 
@@ -150,7 +98,6 @@ a {
 .account-panel-head {
 	margin-bottom: 22px;
 	padding-bottom: 16px;
-	border-bottom: 1px solid var(--line);
 }
 
 .account-panel .section-title {
@@ -165,7 +112,6 @@ a {
 .account-form label {
 	display: grid;
 	gap: 8px;
-	color: var(--muted);
 	font-weight: 700;
 }
 
@@ -193,9 +139,6 @@ a {
 	align-items: center;
 	gap: 8px;
 	padding: 12px;
-	border: 1px solid var(--line);
-	border-radius: 11px;
-	background: rgba(7, 12, 30, 0.42);
 }
 
 .account-favorites a {
@@ -204,15 +147,11 @@ a {
 }
 
 .account-favorites small {
-	color: var(--brand);
 	font-size: .62rem;
 	text-transform: uppercase;
 }
 
 .account-favorites button {
-	border: 0;
-	background: transparent;
-	color: var(--muted);
 	font-size: 1.2rem;
 	cursor: pointer;
 }
@@ -220,22 +159,14 @@ a {
 .account-access-item,
 .account-team {
 	padding: 14px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background: rgba(7, 12, 30, 0.42);
 }
 
 .account-access-item p,
 .account-team span {
 	display: block;
 	margin: 5px 0 0;
-	color: var(--muted);
 	font-size: 0.88rem;
 	line-height: 1.45;
-}
-
-.account-danger {
-	border-color: rgba(255, 108, 130, 0.28);
 }
 
 .notification-settings {
@@ -254,7 +185,6 @@ a {
 
 .notification-setting-head {
 	padding: 0 14px 8px;
-	color: var(--muted);
 	font-size: 0.75rem;
 	font-weight: 800;
 	text-transform: uppercase;
@@ -266,9 +196,6 @@ a {
 
 .notification-setting-row {
 	padding: 14px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background: rgba(7, 12, 30, 0.42);
 }
 
 .notification-setting-row > span {
@@ -276,15 +203,10 @@ a {
 	gap: 4px;
 }
 
-.notification-setting-row small {
-	color: var(--muted);
-}
-
 .notification-setting-row input {
 	justify-self: center;
 	width: 20px;
 	height: 20px;
-	accent-color: var(--brand-strong);
 }
 
 .account-state {
@@ -324,8 +246,6 @@ a {
 	align-items: center;
 	gap: 14px;
 	padding: 10px 2px 14px;
-	border-bottom: 1px solid var(--line);
-	background: transparent;
 }
 
 .brand-row {
@@ -347,18 +267,12 @@ a {
 
 .brand-link {
 	display: inline-grid;
-	border-radius: 12px;
 	cursor: pointer;
 	transition: opacity 0.16s ease;
 }
 
 .brand-link:hover {
 	opacity: 0.96;
-}
-
-.brand-link:focus-visible {
-	outline: 2px solid rgba(97, 232, 162, 0.55);
-	outline-offset: 2px;
 }
 
 .brand-emblem {
@@ -368,23 +282,13 @@ a {
 	display: grid;
 	place-items: center;
 	padding: 0;
-	background: transparent;
 	overflow: visible;
-	border: 0;
-	border-radius: 0;
-	box-shadow: none;
 }
 
 .brand-emblem::before {
 	content: "";
 	position: absolute;
 	inset: 8px 10px 6px;
-	border-radius: 28px;
-	background:
-		radial-gradient(70% 70% at 50% 18%, rgba(151, 176, 255, 0.18), rgba(151, 176, 255, 0) 68%),
-		linear-gradient(180deg, rgba(17, 24, 58, 0.7), rgba(8, 12, 29, 0.12));
-	filter: blur(1px);
-	box-shadow: 0 10px 26px rgba(3, 8, 23, 0.22);
 }
 
 .brand-emblem-img {
@@ -398,21 +302,14 @@ a {
 	z-index: 1;
 	clip-path: polygon(18% 2%, 82% 2%, 96% 18%, 88% 72%, 50% 98%, 12% 72%, 4% 18%);
 	transition: transform 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
-	filter: contrast(1.06) saturate(0.96) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.28));
 }
 
 .brand-row:hover .brand-emblem-img {
-	filter:
-		saturate(0.98)
-		contrast(1.05)
-		brightness(1.02)
-		drop-shadow(0 10px 18px rgba(0, 0, 0, 0.32));
 	transform: scale(1.03);
 }
 
 .brand-sub {
 	font-size: 0.86rem;
-	color: var(--muted);
 	letter-spacing: 0.2px;
 }
 
@@ -421,9 +318,6 @@ a {
 	align-items: center;
 	gap: 8px;
 	padding: 5px;
-	border: 1px solid rgba(255, 255, 255, 0.09);
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.025);
 }
 
 .topnav-primary,
@@ -435,21 +329,17 @@ a {
 
 .topnav-tools {
 	padding-left: 8px;
-	border-left: 1px solid var(--line);
 }
 
 .topnav a {
 	opacity: 0.86;
 	padding: 8px clamp(8px, 0.65vw, 12px);
-	border-radius: 10px;
 	transition: background 0.15s ease, opacity 0.15s ease;
 	white-space: nowrap;
 }
 
 .topnav a.router-link-active {
 	opacity: 1;
-	background: rgba(97, 232, 162, 0.18);
-	border: 1px solid rgba(97, 232, 162, 0.35);
 }
 
 .topbar-right {
@@ -467,15 +357,11 @@ a {
 	align-items: center;
 	gap: 8px;
 	padding: 5px 8px;
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	background: rgba(255, 255, 255, 0.06);
 }
 
 .auth-name {
 	font-weight: 600;
 	font-size: 0.92rem;
-	color: var(--text);
 }
 
 .auth-profile-btn {
@@ -489,11 +375,6 @@ a {
 	width: min(520px, 100%);
 	display: grid;
 	gap: 16px;
-	background:
-		radial-gradient(120% 140% at 0% 0%, rgba(97, 232, 162, 0.08), rgba(97, 232, 162, 0) 32%),
-		linear-gradient(180deg, rgba(24, 35, 73, 0.98) 0%, rgba(16, 24, 50, 0.99) 100%);
-	border-color: rgba(124, 163, 255, 0.26);
-	box-shadow: 0 28px 64px rgba(3, 8, 23, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .auth-modal .section-title {
@@ -504,7 +385,6 @@ a {
 
 .auth-dialog {
 	padding: 22px;
-	border-radius: 24px;
 }
 
 .auth-modal-head {
@@ -523,24 +403,15 @@ a {
 	font-weight: 700;
 	letter-spacing: 0.16em;
 	text-transform: uppercase;
-	color: rgba(151, 176, 255, 0.78);
 }
 
 .auth-modal-close {
 	min-height: 48px;
 	padding: 0 20px;
-	border-radius: 16px;
-	background: rgba(73, 107, 138, 0.34);
-	border-color: rgba(136, 170, 214, 0.26);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .auth-tabs-shell {
 	padding: 6px;
-	border-radius: 18px;
-	border: 1px solid rgba(124, 163, 255, 0.16);
-	background: rgba(10, 17, 39, 0.62);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .auth-tabs {
@@ -551,18 +422,8 @@ a {
 .auth-tab-btn {
 	flex: 1 1 0;
 	min-height: 52px;
-	border-radius: 14px;
-	background: transparent;
-	border-color: transparent;
 	font-size: 1rem;
 	font-weight: 700;
-}
-
-.auth-tab-active {
-	border-color: rgba(97, 232, 162, 0.42);
-	background: linear-gradient(180deg, rgba(46, 90, 80, 0.54), rgba(27, 54, 51, 0.7));
-	color: var(--text);
-	box-shadow: 0 8px 18px rgba(4, 10, 28, 0.2);
 }
 
 .auth-form {
@@ -578,18 +439,13 @@ a {
 .auth-field-label {
 	font-size: 0.96rem;
 	font-weight: 600;
-	color: rgba(240, 244, 255, 0.96);
 	letter-spacing: 0.01em;
 	}
 
 .auth-field input {
 	min-height: 52px;
 	padding-inline: 16px;
-	border-radius: 18px;
 	font-size: 1rem;
-	background: linear-gradient(180deg, rgba(18, 28, 63, 0.98), rgba(11, 18, 42, 1));
-	border-color: rgba(93, 126, 215, 0.44);
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 18px rgba(2, 8, 24, 0.14);
 }
 
 .password-input-wrap {
@@ -603,9 +459,6 @@ a {
 	min-width: 52px;
 	height: 52px;
 	padding: 0;
-	border-radius: 18px;
-	background: linear-gradient(180deg, rgba(52, 73, 110, 0.6), rgba(35, 55, 92, 0.7));
-	border-color: rgba(124, 163, 255, 0.28);
 	font-size: 1.1rem;
 	line-height: 1;
 }
@@ -621,7 +474,6 @@ a {
 .auth-actions-note {
 	margin: 0;
 	max-width: 230px;
-	color: rgba(182, 189, 216, 0.9);
 	font-size: 0.88rem;
 	line-height: 1.45;
 }
@@ -629,22 +481,17 @@ a {
 .auth-forgot-link {
 	justify-self: start;
 	padding: 0;
-	border: 0;
-	background: transparent;
-	color: rgba(151, 176, 255, 0.96);
 	font: inherit;
 	font-weight: 700;
 	cursor: pointer;
 }
 
 .auth-forgot-link:hover {
-	color: var(--text);
 	text-decoration: underline;
 }
 
 .auth-forgot-description {
 	margin: 0;
-	color: rgba(182, 189, 216, 0.9);
 	line-height: 1.55;
 }
 
@@ -652,7 +499,6 @@ a {
 	min-width: 164px;
 	min-height: 56px;
 	padding-inline: 24px;
-	border-radius: 18px;
 	font-size: 1rem;
 	font-weight: 800;
 }
@@ -691,13 +537,11 @@ a {
 	gap: 8px;
 	margin-top: 16px;
 	padding: 14px 4px 0;
-	border-top: 1px solid rgba(255, 255, 255, 0.05);
 	opacity: 0.82;
 }
 
 .global-footer-contact-kicker {
 	margin: 0;
-	color: rgba(208, 214, 235, 0.58);
 	font-size: 0.82rem;
 }
 
@@ -713,20 +557,14 @@ a {
 }
 
 .global-footer-contact-label {
-	color: rgba(208, 214, 235, 0.5);
 	font-size: 0.72rem;
 }
 
 .global-footer-contact-link {
-	color: rgba(208, 214, 235, 0.68);
 	text-decoration: underline;
 	text-underline-offset: 2px;
 	text-decoration-thickness: 1px;
 	font-size: 0.82rem;
-}
-
-.global-footer-contact-link:hover {
-	color: rgba(223, 255, 238, 0.82);
 }
 
 @media (max-width: 860px) {
@@ -830,8 +668,6 @@ a {
 	.topnav-tools {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		padding: 8px 0 0;
-		border-top: 1px solid var(--line);
-		border-left: 0;
 	}
 
 	.topnav a {
@@ -857,7 +693,6 @@ a {
 	.auth-dialog {
 		padding: 18px;
 		gap: 14px;
-		border-radius: 20px;
 	}
 
 	.auth-modal .section-title {
@@ -931,12 +766,6 @@ a {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	.topnav a,
-	.auth-strip,
-	.topbar-right > .btn-ghost {
-		border-radius: 14px;
-	}
-
 	.auth-profile-btn {
 		max-width: none;
 		width: 100%;
@@ -991,9 +820,6 @@ a {
 	align-self: start;
 	display: grid;
 	min-width: 0;
-	border: 1px solid rgba(124, 163, 255, 0.16);
-	border-radius: 8px;
-	background: rgba(10, 17, 38, 0.86);
 	overflow: hidden;
 }
 
@@ -1010,17 +836,11 @@ a {
 .admin-workspace .admin-navigation-group {
 	gap: 6px;
 	padding: 14px 10px;
-	border-bottom: 1px solid rgba(124, 163, 255, 0.12);
-}
-
-.admin-workspace .admin-navigation-group:last-child {
-	border-bottom: 0;
 }
 
 .admin-workspace .admin-navigation-title {
 	margin: 0;
 	padding: 0 8px;
-	color: rgba(208, 214, 235, 0.58);
 	font-size: 0.72rem;
 	font-weight: 700;
 	text-transform: uppercase;
@@ -1038,30 +858,13 @@ a {
 	min-height: 42px;
 	width: 100%;
 	padding: 9px 10px;
-	border: 1px solid transparent;
-	border-radius: 6px;
-	background: transparent;
-	color: rgba(239, 243, 255, 0.78);
 	font: inherit;
 	font-weight: 650;
 	text-align: left;
 	cursor: pointer;
 }
 
-.admin-workspace .admin-navigation-button:hover {
-	border-color: rgba(124, 163, 255, 0.18);
-	background: rgba(31, 47, 66, 0.58);
-	color: var(--text);
-}
-
-.admin-workspace .admin-navigation-button.is-active {
-	border-color: rgba(97, 232, 162, 0.34);
-	background: rgba(31, 76, 66, 0.5);
-	color: var(--text);
-}
-
 .admin-workspace .admin-navigation-external {
-	color: rgba(151, 176, 255, 0.78);
 	font-size: 0.9rem;
 }
 
@@ -1082,7 +885,6 @@ a {
 		display: grid;
 		gap: 6px;
 		padding: 12px;
-		color: rgba(208, 214, 235, 0.68);
 		font-size: 0.78rem;
 		font-weight: 700;
 	}
@@ -1104,7 +906,6 @@ a {
 
 .admin-panel-kicker {
 	margin: 0 0 6px;
-	color: var(--brand);
 	font-size: 0.72rem;
 	font-weight: 800;
 	letter-spacing: 0.11em;
@@ -1120,9 +921,6 @@ a {
 	display: grid;
 	gap: 16px;
 	padding: 18px;
-	border: 1px solid rgba(124, 163, 255, 0.18);
-	border-radius: 14px;
-	background: rgba(10, 16, 37, 0.62);
 }
 
 .admin-step-heading {
@@ -1130,22 +928,18 @@ a {
 	align-items: flex-start;
 	gap: 10px;
 	padding-bottom: 14px;
-	border-bottom: 1px solid rgba(124, 163, 255, 0.14);
 }
 
 .admin-step-heading > div { min-width: 0; }
 .admin-step-heading h4, .admin-step-heading p { margin: 0; }
 .admin-step-heading h4 { font-size: 0.95rem; }
-.admin-step-heading p { margin-top: 3px; color: var(--muted); font-size: 0.8rem; }
+.admin-step-heading p { margin-top: 3px; font-size: 0.8rem; }
 
 .admin-step-number {
 	display: inline-grid;
 	flex: 0 0 26px;
 	height: 26px;
 	place-items: center;
-	border: 1px solid rgba(97, 232, 162, 0.35);
-	border-radius: 7px;
-	color: var(--brand);
 	font-size: 0.76rem;
 	font-weight: 800;
 }
@@ -1153,9 +947,6 @@ a {
 .admin-step-count {
 	margin-left: auto;
 	padding: 3px 8px;
-	border-radius: 6px;
-	background: rgba(124, 163, 255, 0.12);
-	color: #cbd8ff;
 	font-size: 0.76rem;
 	font-weight: 800;
 }
@@ -1174,7 +965,6 @@ a {
 	justify-content: flex-end;
 	gap: 8px;
 	padding-top: 14px;
-	border-top: 1px solid rgba(124, 163, 255, 0.14);
 }
 
 .admin-record-placeholder {
@@ -1182,9 +972,6 @@ a {
 	align-items: center;
 	gap: 12px;
 	padding: 16px;
-	border: 1px dashed rgba(124, 163, 255, 0.2);
-	border-radius: 10px;
-	color: var(--muted);
 	font-size: 0.82rem;
 }
 
@@ -1194,14 +981,11 @@ a {
 	justify-content: space-between;
 	gap: 16px;
 	padding: 14px;
-	border: 1px solid rgba(255, 115, 115, 0.2);
-	border-radius: 10px;
-	background: rgba(255, 115, 115, 0.045);
 }
 
 .admin-danger-zone strong, .admin-danger-zone p { margin: 0; }
 .admin-danger-zone strong { font-size: 0.84rem; }
-.admin-danger-zone p { margin-top: 3px; color: var(--muted); font-size: 0.76rem; }
+.admin-danger-zone p { margin-top: 3px; font-size: 0.76rem; }
 
 @media (max-width: 640px) {
 	.admin-fields-grid { grid-template-columns: 1fr; }
@@ -1217,10 +1001,6 @@ a {
 
 .admin-surface {
 	padding: 18px;
-	border-radius: 18px;
-	border: 1px solid rgba(124, 163, 255, 0.16);
-	background: linear-gradient(180deg, rgba(17, 25, 56, 0.72), rgba(10, 16, 37, 0.82));
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .admin-form {
@@ -1253,9 +1033,6 @@ a {
 	display: grid;
 	gap: 6px;
 	padding: 12px;
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.035);
 }
 
 .admin-roles-row {
@@ -1270,19 +1047,12 @@ a {
 	align-items: center;
 	gap: 4px;
 	padding: 2px 8px 2px 10px;
-	border-radius: 20px;
-	border: 1px solid rgba(97, 232, 162, 0.4);
-	background: rgba(97, 232, 162, 0.1);
-	color: #61e8a2;
 	font-size: 0.78rem;
 	font-weight: 600;
 	letter-spacing: 0.04em;
 }
 
 .admin-role-remove {
-	background: none;
-	border: none;
-	color: rgba(97, 232, 162, 0.6);
 	cursor: pointer;
 	font-size: 1rem;
 	line-height: 1;
@@ -1291,19 +1061,12 @@ a {
 	transition: color 0.15s;
 }
 
-.admin-role-remove:hover {
-	color: #ff7b7b;
-}
-
 .admin-subnav {
 	display: inline-flex;
 	gap: 6px;
 	margin-bottom: 4px;
 	flex-wrap: wrap;
 	padding: 6px;
-	border-radius: 16px;
-	border: 1px solid rgba(124, 163, 255, 0.16);
-	background: rgba(13, 21, 47, 0.72);
 	width: fit-content;
 }
 
@@ -1312,24 +1075,11 @@ a {
 	padding: 10px 18px;
 	font-size: 0.9rem;
 	font-weight: 700;
-	border-radius: 12px;
-	border-color: transparent;
-	background: transparent;
-}
-
-.admin-subnav-active {
-	border-color: var(--brand) !important;
-	color: var(--brand) !important;
-	background: rgba(97, 232, 162, 0.1) !important;
-	box-shadow: inset 0 0 0 1px rgba(97, 232, 162, 0.1);
 }
 
 .admin-found-user {
 	margin-top: 20px;
 	padding: 18px;
-	border: 1px solid rgba(124, 163, 255, 0.16);
-	border-radius: 16px;
-	background: linear-gradient(180deg, rgba(17, 25, 56, 0.72), rgba(10, 16, 37, 0.82));
 	display: grid;
 	gap: 12px;
 }
@@ -1337,7 +1087,6 @@ a {
 .admin-found-email {
 	font-weight: 700;
 	font-size: 1rem;
-	color: var(--text);
 	margin: 0;
 }
 
@@ -1347,7 +1096,6 @@ a {
 	gap: 8px;
 	flex-wrap: wrap;
 	padding: 10px 0;
-	border-top: 1px solid rgba(124, 163, 255, 0.12);
 }
 
 .admin-role-select-inline {
@@ -1367,24 +1115,17 @@ a {
 	gap: 8px;
 	margin-top: 6px;
 	padding-top: 12px;
-	border-top: 1px solid rgba(124, 163, 255, 0.12);
 	flex-wrap: wrap;
 }
 
 .btn-danger {
-	border: 1px solid rgba(255, 115, 115, 0.55);
-	background: linear-gradient(180deg, rgba(255, 110, 110, 0.26), rgba(214, 67, 67, 0.2));
-	color: #ffecec;
 	padding: 10px 16px;
-	border-radius: 10px;
 	font-weight: 700;
 	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
 .btn-danger:hover {
-	border-color: rgba(255, 127, 127, 0.8);
-	box-shadow: 0 4px 12px rgba(255, 94, 94, 0.25);
 	transform: translateY(-1px);
 }
 
@@ -1405,12 +1146,6 @@ a {
 	font-size: 1.02rem;
 }
 
-.admin-add-btn {
-	border-color: rgba(97, 232, 162, 0.55);
-	color: var(--text);
-	background: rgba(97, 232, 162, 0.12);
-}
-
 .admin-matches-list {
 	display: grid;
 	gap: 8px;
@@ -1421,8 +1156,6 @@ a {
 	grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) minmax(150px, 170px);
 	gap: 8px;
 	align-items: end;
-	border: 1px solid var(--line);
-	border-radius: 10px;
 	padding: 10px;
 }
 
@@ -1436,7 +1169,6 @@ a {
 }
 
 .admin-field span {
-	color: var(--muted);
 	font-size: 0.82rem;
 	font-weight: 600;
 }
@@ -1450,18 +1182,9 @@ a {
 	align-items: center;
 	justify-content: center;
 	align-self: end;
-	border-radius: 8px;
-	border: 1px solid rgba(255, 255, 255, 0.32);
-	background: rgba(255, 255, 255, 0.06);
-	color: var(--text);
 	font-size: 1.35rem;
 	line-height: 1;
 	cursor: pointer;
-}
-
-.admin-remove-check:hover {
-	border-color: rgba(255, 127, 127, 0.75);
-	background: rgba(255, 127, 127, 0.18);
 }
 
 .standings-card,
@@ -1485,70 +1208,26 @@ a {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	background: rgba(19, 26, 52, 0.82);
-	border: 1px solid var(--line);
-	border-radius: 10px;
 	padding: 8px 12px;
 }
 
 input,
 textarea,
 select {
-	color: var(--text);
-	background: var(--field-bg);
-	border: 1px solid var(--field-border);
-	border-radius: 12px;
 	padding: 10px 12px;
 	font: inherit;
-	box-shadow: var(--field-shadow);
 }
 
 select {
-	--select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239feec0' d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");
 	appearance: none;
 	-webkit-appearance: none;
 	-moz-appearance: none;
 	min-height: 48px;
 	padding-right: 46px;
 	padding-left: 14px;
-	border-color: var(--field-border);
-	background-color: #16224a;
-	background-image:
-		linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)),
-		linear-gradient(180deg, rgba(10, 16, 37, 0), rgba(10, 16, 37, 0)),
-		var(--select-chevron);
-	background-repeat: no-repeat, no-repeat, no-repeat;
-	background-size: auto, auto, 18px;
-	background-position: center, center, right 14px center;
-	color-scheme: dark;
-	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 	transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 	cursor: pointer;
 	line-height: 1.25;
-}
-
-select:hover {
-	border-color: rgba(97, 232, 162, 0.55);
-	background: var(--field-bg-hover);
-}
-
-.home-page select {
-	background-color: #18213a;
-	background-image: var(--select-chevron);
-	background-repeat: no-repeat;
-	background-size: 18px;
-	background-position: right 14px center;
-	box-shadow: none;
-}
-
-.home-page select:hover {
-	background-color: #1e2946;
-}
-
-select:focus-visible {
-	outline: none;
-	border-color: rgba(97, 232, 162, 0.78);
-	box-shadow: 0 0 0 3px rgba(97, 232, 162, 0.18), var(--field-shadow);
 }
 
 select:disabled {
@@ -1556,23 +1235,8 @@ select:disabled {
 	cursor: not-allowed;
 }
 
-select option,
-select optgroup {
-	background: #16224a;
-	color: var(--text);
-}
-
 .card {
-	background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
-	border: 1px solid var(--line);
-	border-radius: 14px;
 	padding: 16px;
-	box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
-}
-
-.card.auth-modal {
-	background: linear-gradient(180deg, #1a2348 0%, #141d3d 100%);
-	border-color: rgba(255, 255, 255, 0.2);
 }
 
 .section-title {
@@ -1593,11 +1257,6 @@ select optgroup {
 .stats-table td {
 	text-align: left;
 	padding: 10px 8px;
-	border-bottom: 1px solid var(--line);
-}
-
-.stats-table tr:last-child td {
-	border-bottom: 0;
 }
 
 .match-list {
@@ -1612,10 +1271,7 @@ select optgroup {
 }
 
 .tour-card {
-	border: 1px solid var(--line);
-	border-radius: 12px;
 	padding: 12px;
-	background: rgba(255, 255, 255, 0.02);
 	display: grid;
 	gap: 10px;
 }
@@ -1634,16 +1290,8 @@ select optgroup {
 .match-item {
 	text-align: left;
 	width: 100%;
-	border: 1px solid var(--line);
-	background: rgba(255, 255, 255, 0.03);
-	border-radius: 12px;
 	padding: 12px;
-	color: var(--text);
 	cursor: pointer;
-}
-
-.match-item:hover {
-	border-color: rgba(97, 232, 162, 0.45);
 }
 
 .match-title {
@@ -1656,26 +1304,11 @@ select optgroup {
 	display: flex;
 	gap: 14px;
 	flex-wrap: wrap;
-	color: var(--muted);
 }
 
 .status-chip {
-	border: 1px solid var(--line);
-	border-radius: 999px;
 	padding: 2px 8px;
 	font-size: 0.82rem;
-}
-
-.status-scheduled {
-	color: #d7dcef;
-}
-
-.status-lineups {
-	color: #c7e9b4;
-}
-
-.status-played {
-	color: #8bf0bc;
 }
 
 .cards-grid {
@@ -1686,10 +1319,7 @@ select optgroup {
 
 .player-card,
 .team-card {
-	border: 1px solid var(--line);
-	border-radius: 12px;
 	padding: 12px;
-	background: rgba(255, 255, 255, 0.02);
 }
 
 .player-card h3,
@@ -1701,7 +1331,6 @@ select optgroup {
 	display: flex;
 	gap: 10px;
 	flex-wrap: wrap;
-	color: var(--muted);
 }
 
 .player-filters {
@@ -1730,11 +1359,6 @@ select optgroup {
 	align-items: center;
 	gap: 12px;
 	padding: 10px 0;
-	border-bottom: 1px solid var(--line);
-}
-
-.players-row:last-child {
-	border-bottom: 0;
 }
 
 .players-name {
@@ -1743,9 +1367,6 @@ select optgroup {
 }
 
 .players-name-btn {
-	background: none;
-	border: none;
-	color: var(--brand);
 	font-size: 1.05rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -1755,7 +1376,6 @@ select optgroup {
 }
 
 .players-name-btn:hover {
-	color: var(--brand-strong);
 	text-decoration: underline;
 }
 
@@ -1765,10 +1385,6 @@ select optgroup {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background:
-		radial-gradient(60% 70% at 50% 20%, rgba(38, 63, 140, 0.24), rgba(7, 12, 29, 0) 70%),
-		rgba(3, 6, 18, 0.88);
-	backdrop-filter: blur(8px);
 	z-index: 1000;
 	padding: 20px;
 }
@@ -1792,7 +1408,6 @@ select optgroup {
 .player-modal-header h3 {
 	margin: 0;
 	font-size: 1.4rem;
-	color: var(--brand);
 }
 
 .player-modal-content {
@@ -1808,9 +1423,6 @@ select optgroup {
 	justify-content: center;
 	width: 120px;
 	height: 120px;
-	background: var(--bg-soft);
-	border: 2px solid var(--line);
-	border-radius: 8px;
 }
 
 .avatar-placeholder {
@@ -1829,7 +1441,6 @@ select optgroup {
 
 .info-section label {
 	font-weight: 600;
-	color: var(--muted);
 	font-size: 0.9rem;
 	text-transform: uppercase;
 }
@@ -1837,7 +1448,6 @@ select optgroup {
 .info-section p {
 	margin: 0;
 	font-size: 1rem;
-	color: var(--text);
 }
 
 .info-section.full-width {
@@ -1854,19 +1464,11 @@ select optgroup {
 	gap: 12px;
 	font-size: 0.95rem;
 	padding: 8px;
-	background: var(--bg-soft);
-	border-radius: 4px;
-	border-left: 3px solid var(--brand);
 }
 
 .season-year {
 	font-weight: 600;
-	color: var(--brand);
 	min-width: 80px;
-}
-
-.season-team {
-	color: var(--text);
 }
 
 .player-stats {
@@ -1874,8 +1476,6 @@ select optgroup {
 	grid-template-columns: repeat(3, 1fr);
 	gap: 16px;
 	padding: 16px;
-	background: var(--bg-soft);
-	border-radius: 8px;
 	margin-bottom: 20px;
 }
 
@@ -1888,7 +1488,6 @@ select optgroup {
 
 .stat-label {
 	font-size: 0.85rem;
-	color: var(--muted);
 	text-transform: uppercase;
 	font-weight: 600;
 }
@@ -1896,15 +1495,6 @@ select optgroup {
 .stat-value {
 	font-size: 2rem;
 	font-weight: bold;
-	color: var(--brand);
-}
-
-.stat-value.yellow {
-	color: #ffd700;
-}
-
-.stat-value.red {
-	color: #ff6b6b;
 }
 
 .modal-actions {
@@ -1959,28 +1549,18 @@ select optgroup {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 10px;
-	border: 1px solid transparent;
 	padding: 10px 14px;
 	font-weight: 600;
 	cursor: pointer;
 	transition: all 0.2s ease;
 }
 
-.btn-primary {
-	background: linear-gradient(180deg, var(--brand), var(--brand-strong));
-	color: #052312;
-}
-
 .btn-primary:hover {
-	background: linear-gradient(180deg, var(--brand-strong), var(--brand));
 	transform: translateY(-1px);
-	box-shadow: 0 4px 12px rgba(97, 232, 162, 0.3);
 }
 
 .btn-primary:active {
 	transform: translateY(0);
-	box-shadow: 0 2px 6px rgba(97, 232, 162, 0.2);
 }
 
 .btn-primary:disabled {
@@ -1988,46 +1568,20 @@ select optgroup {
 	cursor: not-allowed;
 }
 
-.btn-ghost {
-	border-color: var(--line);
-	color: var(--text);
-	background: rgba(97, 232, 162, 0.1);
-}
-
-.btn-ghost:hover {
-	color: var(--brand);
-	border-color: var(--brand);
-	background: rgba(97, 232, 162, 0.2);
-}
-
-.btn-ghost:active {
-	background: rgba(97, 232, 162, 0.15);
-}
-
 .btn-ghost:disabled {
 	opacity: 0.4;
 	cursor: not-allowed;
-	color: var(--muted);
-	border-color: var(--line);
-	background: transparent;
-}
-
-.muted {
-	color: var(--muted);
 }
 
 .empty-text {
-	color: var(--muted);
 	margin: 0;
 }
 
 .error-text {
-	color: #ff7f7f;
 	margin-top: 10px;
 }
 
 .success-text {
-	color: #9de8c2;
 	margin-top: 10px;
 }
 
@@ -2038,9 +1592,6 @@ select optgroup {
 	gap: 12px;
 	min-height: 76px;
 	padding: 14px 16px;
-	border: 1px solid rgba(124, 163, 255, 0.18);
-	border-radius: 8px;
-	background: rgba(9, 15, 36, 0.48);
 }
 
 .ui-state-mark {
@@ -2048,12 +1599,8 @@ select optgroup {
 	height: 38px;
 	display: grid;
 	place-items: center;
-	border-radius: 50%;
 	font-size: 1.1rem;
 	font-weight: 800;
-	color: #aeb9dd;
-	background: rgba(124, 163, 255, 0.12);
-	border: 1px solid rgba(124, 163, 255, 0.22);
 }
 
 .ui-state-copy {
@@ -2072,30 +1619,7 @@ select optgroup {
 
 .ui-state-copy p {
 	margin-top: 4px;
-	color: var(--muted);
 	line-height: 1.45;
-}
-
-.ui-state--error {
-	border-color: rgba(255, 127, 127, 0.3);
-	background: rgba(85, 28, 39, 0.2);
-}
-
-.ui-state--error .ui-state-mark {
-	color: #ffd5d5;
-	border-color: rgba(255, 127, 127, 0.36);
-	background: rgba(255, 94, 94, 0.14);
-}
-
-.ui-state--success {
-	border-color: rgba(97, 232, 162, 0.3);
-	background: rgba(30, 94, 71, 0.18);
-}
-
-.ui-state--success .ui-state-mark {
-	color: #c8ffe2;
-	border-color: rgba(97, 232, 162, 0.36);
-	background: rgba(97, 232, 162, 0.12);
 }
 
 .confirm-backdrop {
@@ -2108,11 +1632,6 @@ select optgroup {
 	grid-template-columns: 44px minmax(0, 1fr);
 	gap: 14px;
 	padding: 22px;
-	border: 1px solid rgba(255, 127, 127, 0.34);
-	border-radius: 8px;
-	background: #111936;
-	box-shadow: 0 28px 70px rgba(2, 6, 20, 0.64);
-	outline: none;
 }
 
 .confirm-dialog-mark {
@@ -2120,18 +1639,8 @@ select optgroup {
 	height: 44px;
 	display: grid;
 	place-items: center;
-	border-radius: 50%;
 	font-size: 1.35rem;
 	font-weight: 800;
-	color: #ffdada;
-	background: rgba(255, 94, 94, 0.14);
-	border: 1px solid rgba(255, 127, 127, 0.38);
-}
-
-.confirm-dialog-mark.is-warning {
-	color: #fff0bd;
-	background: rgba(232, 184, 72, 0.14);
-	border-color: rgba(232, 184, 72, 0.38);
 }
 
 .confirm-dialog-copy h2,
@@ -2146,7 +1655,6 @@ select optgroup {
 
 .confirm-dialog-copy p {
 	margin-top: 7px;
-	color: var(--muted);
 	line-height: 1.5;
 }
 
@@ -2185,17 +1693,12 @@ select optgroup {
 }
 
 .textarea {
-	color: var(--text);
-	background: rgba(255, 255, 255, 0.03);
-	border: 1px solid var(--line);
-	border-radius: 8px;
 	padding: 8px 10px;
 	font-family: inherit;
 	resize: vertical;
 }
 
 .footer-note {
-	color: var(--muted);
 	text-align: center;
 	margin-top: 18px;
 	opacity: 0.8;
@@ -2208,9 +1711,6 @@ select optgroup {
 
 .back-link {
 	text-align: left;
-	background: transparent;
-	border: none;
-	color: var(--muted);
 	padding: 0;
 	cursor: pointer;
 	font-size: 0.98rem;
@@ -2225,32 +1725,14 @@ select optgroup {
 
 .crest {
 	height: 96px;
-	border-radius: 18px;
 	display: grid;
 	place-items: center;
 	font-weight: 700;
 	font-size: 1.6rem;
-	border: 2px solid;
-	box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.24);
-}
-
-.crest-a {
-	border-color: #32b36f;
-	background: rgba(50, 179, 111, 0.22);
-}
-
-.crest-b {
-	border-color: #d14761;
-	background: rgba(209, 71, 97, 0.22);
 }
 
 .hero-score {
 	text-align: center;
-}
-
-.hero-date,
-.hero-season {
-	color: var(--muted);
 }
 
 .hero-result {
@@ -2265,7 +1747,6 @@ select optgroup {
 	justify-content: space-between;
 	gap: 12px;
 	padding-top: 8px;
-	border-top: 1px solid var(--line);
 }
 
 .match-team-row h3 {
@@ -2274,19 +1755,12 @@ select optgroup {
 }
 
 .events-board {
-	border: 1px solid var(--line);
-	border-radius: 10px;
 	overflow: hidden;
 }
 
 .event-line {
 	display: grid;
 	grid-template-columns: 1fr 78px 1fr;
-	border-top: 1px solid var(--line);
-}
-
-.event-line:first-child {
-	border-top: 0;
 }
 
 .event-side,
@@ -2300,9 +1774,6 @@ select optgroup {
 
 .event-minute {
 	text-align: center;
-	color: var(--muted);
-	border-left: 1px solid var(--line);
-	border-right: 1px solid var(--line);
 }
 
 .lineups-grid {
@@ -2323,15 +1794,9 @@ select optgroup {
 	gap: 8px;
 	align-items: center;
 	padding: 8px 0;
-	border-bottom: 1px solid var(--line);
-}
-
-.admin-player-row:last-child {
-	border-bottom: 0;
 }
 
 .admin-player-head {
-	color: var(--muted);
 	font-size: 0.82rem;
 	font-weight: 600;
 }
@@ -2343,10 +1808,7 @@ select optgroup {
 }
 
 .lineup-card {
-	border: 1px solid var(--line);
-	border-radius: 12px;
 	padding: 12px;
-	background: rgba(255, 255, 255, 0.02);
 }
 
 .lineup-card h4 {
@@ -2370,7 +1832,6 @@ select optgroup {
 .modal-backdrop {
 	position: fixed;
 	inset: 0;
-	background: rgba(5, 8, 20, 0.72);
 	display: grid;
 	place-items: center;
 	padding: 18px;
@@ -2381,8 +1842,6 @@ select optgroup {
 	width: min(520px, 100%);
 	display: grid;
 	gap: 12px;
-	background: linear-gradient(180deg, rgba(16, 24, 52, 0.98), rgba(12, 18, 41, 0.98));
-	border-color: rgba(255, 255, 255, 0.2);
 }
 
 .player-picker h4 {
@@ -2398,10 +1857,6 @@ select optgroup {
 }
 
 .btn-danger {
-	background: linear-gradient(180deg, #c84a61, #a4344a);
-	color: #fff;
-	border: 1px solid #a4344a;
-	border-radius: 10px;
 	padding: 10px 14px;
 	font-weight: 600;
 }
@@ -2431,7 +1886,6 @@ select optgroup {
 .reset-password-card {
 	display: grid;
 	gap: 16px;
-	background: linear-gradient(180deg, rgba(18, 27, 59, 0.96), rgba(10, 16, 37, 0.98));
 }
 
 .reset-password-head {
@@ -2444,7 +1898,6 @@ select optgroup {
 	font-weight: 700;
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
-	color: rgba(151, 176, 255, 0.78);
 }
 
 .reset-password-form {
@@ -2462,7 +1915,6 @@ select optgroup {
 	word-break: break-all;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
 	font-size: 0.88rem;
-	color: #d7def8;
 }
 
 .api-explorer-grid {
@@ -2470,12 +1922,6 @@ select optgroup {
 	grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
 	gap: 14px;
 	align-items: start;
-}
-
-.api-sidebar,
-.api-tester {
-	background: linear-gradient(180deg, rgba(21, 30, 63, 0.98), rgba(14, 21, 47, 0.98));
-	border-color: rgba(255, 255, 255, 0.16);
 }
 
 .api-sidebar {
@@ -2495,7 +1941,6 @@ select optgroup {
 	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	color: var(--muted);
 }
 
 .api-endpoint-btn {
@@ -2506,18 +1951,12 @@ select optgroup {
 	gap: 10px;
 	align-items: start;
 	padding: 10px 12px;
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.1);
-	background: rgba(255, 255, 255, 0.03);
-	color: var(--text);
 	cursor: pointer;
 	transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
 }
 
 .api-endpoint-btn:hover,
 .api-endpoint-active {
-	border-color: rgba(97, 232, 162, 0.42);
-	background: rgba(97, 232, 162, 0.08);
 	transform: translateY(-1px);
 }
 
@@ -2534,45 +1973,16 @@ select optgroup {
 .api-tester-path {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
 	font-size: 0.82rem;
-	color: #c8d0ee;
 	word-break: break-all;
 }
 
 .api-method-chip {
 	min-width: 56px;
 	padding: 5px 8px;
-	border-radius: 999px;
 	text-align: center;
 	font-size: 0.76rem;
 	font-weight: 700;
 	letter-spacing: 0.04em;
-	border: 1px solid rgba(255, 255, 255, 0.18);
-	background: rgba(255, 255, 255, 0.06);
-}
-
-.api-method-chip[data-method='GET'] {
-	color: #95e2ff;
-	border-color: rgba(149, 226, 255, 0.34);
-	background: rgba(149, 226, 255, 0.1);
-}
-
-.api-method-chip[data-method='POST'] {
-	color: #8ff0be;
-	border-color: rgba(143, 240, 190, 0.34);
-	background: rgba(143, 240, 190, 0.1);
-}
-
-.api-method-chip[data-method='DELETE'] {
-	color: #ff9fa7;
-	border-color: rgba(255, 159, 167, 0.34);
-	background: rgba(255, 159, 167, 0.1);
-}
-
-.api-method-chip[data-method='PUT'],
-.api-method-chip[data-method='PATCH'] {
-	color: #ffd38f;
-	border-color: rgba(255, 211, 143, 0.34);
-	background: rgba(255, 211, 143, 0.1);
 }
 
 .api-tester {
@@ -2612,9 +2022,6 @@ select optgroup {
 	display: grid;
 	gap: 10px;
 	padding: 14px;
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	background: rgba(255, 255, 255, 0.03);
 }
 
 .api-form-section h3 {
@@ -2648,9 +2055,6 @@ select optgroup {
 	display: grid;
 	gap: 10px;
 	padding: 14px;
-	border-radius: 12px;
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	background: rgba(5, 9, 24, 0.44);
 }
 
 .api-response-head {
@@ -2670,9 +2074,6 @@ select optgroup {
 .api-response-output {
 	margin: 0;
 	padding: 14px;
-	border-radius: 10px;
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	background: rgba(255, 255, 255, 0.03);
 	white-space: pre-wrap;
 	word-break: break-word;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
@@ -2713,21 +2114,18 @@ select optgroup {
 .api-index-table th,
 .api-index-table td {
 	padding: 10px 8px;
-	border: 1px solid var(--line);
 	vertical-align: top;
 	text-align: left;
 }
 
 .api-index-path {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
-	color: #d9dfff;
 	white-space: nowrap;
 }
 
 .api-test-link {
 	font-weight: 600;
 	text-decoration: underline;
-	color: #9dc2ff;
 }
 
 .api-test-page {
@@ -2737,8 +2135,6 @@ select optgroup {
 .api-test-card {
 	display: grid;
 	gap: 12px;
-	background: linear-gradient(180deg, rgba(21, 30, 63, 0.98), rgba(14, 21, 47, 0.98));
-	border-color: rgba(255, 255, 255, 0.16);
 }
 
 .api-test-head {
@@ -2752,10 +2148,6 @@ select optgroup {
 .api-test-path-input {
 	width: 100%;
 	padding: 9px 10px;
-	border-radius: 8px;
-	border: 1px solid var(--line);
-	background: rgba(255, 255, 255, 0.03);
-	color: var(--text);
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace;
 }
 
@@ -2781,18 +2173,12 @@ select optgroup {
 	font-size: 0.78rem;
 	text-transform: uppercase;
 	letter-spacing: 0.6px;
-	color: var(--muted);
 	margin-bottom: 4px;
 }
 
 .team-rep-value {
 	font-size: 1.02rem;
 	font-weight: 600;
-	color: var(--text);
-}
-
-.team-rep-team {
-	color: var(--brand);
 }
 
 .team-rep-form {
@@ -2816,10 +2202,7 @@ select optgroup {
 }
 
 .team-rep-history-item {
-	border: 1px solid var(--line);
-	border-radius: 12px;
 	padding: 10px;
-	background: rgba(255, 255, 255, 0.03);
 	display: grid;
 	gap: 8px;
 }
@@ -2838,12 +2221,10 @@ select optgroup {
 
 .team-rep-history-meta {
 	font-size: 0.86rem;
-	color: var(--muted);
 }
 
 .team-rep-history-comment {
 	margin: 0;
-	color: var(--text);
 	line-height: 1.4;
 }
 
@@ -2862,9 +2243,6 @@ select optgroup {
 	display: grid;
 	gap: 12px;
 	padding: 14px;
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.03);
 }
 
 .team-rep-badge-row {
@@ -2906,9 +2284,6 @@ select optgroup {
 	align-items: center;
 	gap: 10px;
 	padding: 10px;
-	border: 1px solid var(--line);
-	border-radius: 12px;
-	background: rgba(255, 255, 255, 0.03);
 }
 
 .team-rep-player-main {
@@ -2934,10 +2309,6 @@ select optgroup {
 	align-items: center;
 	justify-content: center;
 	padding: 4px 10px;
-	border-radius: 999px;
-	background: rgba(97, 232, 162, 0.12);
-	border: 1px solid rgba(97, 232, 162, 0.18);
-	color: var(--brand);
 	font-size: 0.78rem;
 	font-weight: 700;
 }
@@ -2954,8 +2325,6 @@ select optgroup {
 	width: 54px;
 	height: 54px;
 	object-fit: cover;
-	border-radius: 8px;
-	border: 1px solid rgba(255, 255, 255, 0.26);
 }
 
 .team-rep-player-photo-preview {
@@ -2981,7 +2350,6 @@ select optgroup {
 	position: fixed;
 	inset: 0;
 	z-index: 1200;
-	background: rgba(5, 10, 26, 0.92);
 	padding: 20px;
 	overflow: auto;
 }
@@ -3012,15 +2380,10 @@ select optgroup {
 	display: grid;
 	gap: 12px;
 	padding: 14px;
-	border: 1px solid var(--line);
-	border-radius: 14px;
-	background: rgba(255, 255, 255, 0.03);
 }
 
 .team-rep-inline-picker.compact {
 	padding: 0;
-	border: 0;
-	background: transparent;
 }
 
 .team-rep-inline-picker-form {
@@ -3213,7 +2576,6 @@ select optgroup {
 @media (max-width: 560px) {
 	.auth-dialog {
 		padding: 18px 16px;
-		border-radius: 20px;
 	}
 
 	.auth-modal {

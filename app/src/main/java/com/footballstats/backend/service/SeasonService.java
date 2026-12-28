@@ -95,6 +95,7 @@ public class SeasonService {
         LocalDate transferWindowStartDate,
         LocalDate transferWindowEndDate,
         Boolean thirdPlaceEnabled,
+        SeasonPlayoffService.LegCounts playoffLegs,
         List<String> rankingRules,
         List<Long> refereeIds,
         Integer yellowCardsForSuspension,
@@ -104,6 +105,8 @@ public class SeasonService {
     ) {
         String normalizedName = normalizeName(rawName);
         validateUniqueName(normalizedName, null);
+        if (status == SeasonStatus.CLOSED) throw new IllegalArgumentException("Новый сезон нельзя создать закрытым.");
+        if (status == SeasonStatus.ACTIVE) checkActivation();
 
         Season season = new Season();
         season.setName(normalizedName);
@@ -117,7 +120,7 @@ public class SeasonService {
         Season savedSeason = seasonRepository.save(season);
         seasonStandingsService.initializeSeasonStandings(savedSeason.getId(), actorUserId);
         updateStandingsConfig(savedSeason.getId(), rankingRules, yellowCardsForSuspension, yellowSuspensionMatches, redCardsForSuspension, actorUserId);
-        seasonPlayoffService.syncSeasonPlayoffConfig(savedSeason.getId(), savedSeason.isPlayoffEnabled(), savedSeason.getPlayoffTeamCount(), Boolean.TRUE.equals(thirdPlaceEnabled), actorUserId);
+        seasonPlayoffService.syncSeasonPlayoffConfig(savedSeason.getId(), savedSeason.isPlayoffEnabled(), savedSeason.getPlayoffTeamCount(), Boolean.TRUE.equals(thirdPlaceEnabled), playoffLegs, actorUserId);
         replaceSeasonReferees(savedSeason, refereeIds, actorUserId);
         siteNotificationService.notifySeasonStatusChanged(savedSeason, null, actorUserId);
         return savedSeason;
@@ -138,6 +141,7 @@ public class SeasonService {
         LocalDate transferWindowStartDate,
         LocalDate transferWindowEndDate,
         Boolean thirdPlaceEnabled,
+        SeasonPlayoffService.LegCounts playoffLegs,
         List<String> rankingRules,
         List<Long> refereeIds,
         Integer yellowCardsForSuspension,
@@ -145,8 +149,18 @@ public class SeasonService {
         Integer redCardsForSuspension,
         Long actorUserId
     ) {
-        Season season = getExistingSeason(seasonId);
+        Season season = editableSeason(seasonId);
         SeasonStatus previousStatus = season.getStatus();
+        if (status != null && status != previousStatus) {
+            if (status == SeasonStatus.ACTIVE) {
+                checkActivation();
+                competitionService.activateChampionship(seasonId, actorUserId);
+            } else if (status == SeasonStatus.CLOSED && previousStatus == SeasonStatus.ACTIVE) {
+                competitionService.checkSeasonCompletion(seasonId);
+            } else {
+                throw new IllegalArgumentException("Сезон можно перевести из черновика в активные, затем закрыть.");
+            }
+        }
         String normalizedName = normalizeName(rawName);
         validateUniqueName(normalizedName, seasonId);
 
@@ -167,7 +181,7 @@ public class SeasonService {
         season.setUpdatedAt(OffsetDateTime.now());
         Season savedSeason = seasonRepository.save(season);
         updateStandingsConfig(seasonId, rankingRules, yellowCardsForSuspension, yellowSuspensionMatches, redCardsForSuspension, actorUserId);
-        seasonPlayoffService.syncSeasonPlayoffConfig(savedSeason.getId(), savedSeason.isPlayoffEnabled(), savedSeason.getPlayoffTeamCount(), Boolean.TRUE.equals(thirdPlaceEnabled), actorUserId);
+        seasonPlayoffService.syncSeasonPlayoffConfig(savedSeason.getId(), savedSeason.isPlayoffEnabled(), savedSeason.getPlayoffTeamCount(), Boolean.TRUE.equals(thirdPlaceEnabled), playoffLegs, actorUserId);
         replaceSeasonReferees(savedSeason, refereeIds, actorUserId);
         if (!hasRegularMatches && competitionService.hasChampionship(seasonId)) {
             seasonStructureService.syncRegularToursForSeason(savedSeason, actorUserId);
@@ -187,11 +201,15 @@ public class SeasonService {
     @Transactional
     @com.footballstats.backend.audit.AuditedAction(entity="SEASON",idParam="seasonId",action="DEACTIVATED",actorParam="actorUserId")
     public Season deactivateSeason(Long seasonId, Long actorUserId) {
-        Season season = getExistingSeason(seasonId);
+        Season season = seasonRepository.findForUpdate(seasonId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сезон не найден."));
         if (!season.isActive()) {
             return season;
         }
 
+        if (season.getStatus() != SeasonStatus.DRAFT) {
+            throw new IllegalArgumentException("Удалить можно только черновик сезона.");
+        }
         season.setActive(false);
         season.setUpdatedByUserId(actorUserId);
         season.setUpdatedAt(OffsetDateTime.now());
@@ -216,7 +234,7 @@ public class SeasonService {
 
     @Transactional
     public List<Team> replaceSeasonTeams(Long seasonId, List<Long> teamIds, Long actorUserId) {
-        Season season = getExistingSeason(seasonId);
+        Season season = editableSeason(seasonId);
         Set<Long> uniqueTeamIds = new LinkedHashSet<>(teamIds == null ? List.of() : teamIds);
         if (uniqueTeamIds.isEmpty()) {
             throw new IllegalArgumentException("Нужно выбрать хотя бы одну команду для сезона.");
@@ -266,7 +284,7 @@ public class SeasonService {
 
     @Transactional
     public void initializeChampionship(Long seasonId, Long actorUserId) {
-        Season season = getExistingSeason(seasonId);
+        Season season = editableSeason(seasonId);
         seasonStructureService.syncRegularToursForSeason(season, actorUserId);
         seasonStandingsService.recalculateSeasonStandings(seasonId, actorUserId);
     }
@@ -274,6 +292,19 @@ public class SeasonService {
     @Transactional(readOnly = true)
     public Season getSeason(Long seasonId) {
         return getExistingSeason(seasonId);
+    }
+
+    private void checkActivation() {
+        if (seasonRepository.existsByActiveTrueAndStatus(SeasonStatus.ACTIVE)) {
+            throw new IllegalArgumentException("Уже есть активный сезон. Сначала закройте его.");
+        }
+    }
+
+    private Season editableSeason(Long id) {
+        Season season = seasonRepository.findForUpdate(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сезон не найден."));
+        season.requireEditable();
+        return season;
     }
 
     private Season getExistingSeason(Long seasonId) {
@@ -353,7 +384,9 @@ public class SeasonService {
         Long actorUserId
     ) {
         SeasonStandingsConfig config = getStandingsConfig(seasonId);
-        config.setRankingRulesJson(StandingsRankingRules.toJson(rankingRules, objectMapper));
+        if (rankingRules != null) {
+            config.setRankingRulesJson(StandingsRankingRules.toJson(rankingRules, objectMapper));
+        }
         config.setYellowCardsForSuspension(normalizeSuspensionThreshold(yellowCardsForSuspension, "ЖК"));
         config.setYellowSuspensionMatches(yellowSuspensionMatches == null ? 1 : Math.max(1, yellowSuspensionMatches));
         config.setRedCardsForSuspension(redCardsForSuspension == null ? 1 : Math.max(1, redCardsForSuspension));
@@ -394,8 +427,8 @@ public class SeasonService {
         if (playoffTeamCount == null) {
             throw new IllegalArgumentException("Укажите количество команд для плей-офф.");
         }
-        if (playoffTeamCount < 2 || (playoffTeamCount & (playoffTeamCount - 1)) != 0) {
-            throw new IllegalArgumentException("Количество команд плей-офф должно быть степенью двойки.");
+        if (!List.of(2, 4, 8, 16).contains(playoffTeamCount)) {
+            throw new IllegalArgumentException("Для плей-офф выберите 2, 4, 8 или 16 команд.");
         }
         return playoffTeamCount;
     }

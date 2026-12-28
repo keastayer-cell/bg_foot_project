@@ -6,6 +6,7 @@ import com.footballstats.backend.domain.Season;
 import com.footballstats.backend.domain.SeasonStatus;
 import com.footballstats.backend.domain.MatchProtocol;
 import com.footballstats.backend.domain.MatchProtocolStatus;
+import com.footballstats.backend.domain.MatchScheduleStatus;
 import com.footballstats.backend.domain.Referee;
 import com.footballstats.backend.domain.Team;
 import com.footballstats.backend.domain.Tour;
@@ -131,6 +132,7 @@ public class SeasonController {
             request.transferWindowStartDate(),
             request.transferWindowEndDate(),
             request.thirdPlaceEnabled(),
+            request.playoffLegs(),
             request.rankingRules(),
             request.refereeIds(),
             request.yellowCardsForSuspension(),
@@ -161,6 +163,7 @@ public class SeasonController {
             request.transferWindowStartDate(),
             request.transferWindowEndDate(),
             request.thirdPlaceEnabled(),
+            request.playoffLegs(),
             request.rankingRules(),
             request.refereeIds(),
             request.yellowCardsForSuspension(),
@@ -345,6 +348,9 @@ public class SeasonController {
             season.isPlayoffEnabled(),
             season.getPlayoffTeamCount(),
             playoffConfig.thirdPlaceEnabled(),
+            new SeasonPlayoffService.LegCounts(playoffConfig.roundOf16Legs(), playoffConfig.quarterfinalLegs(),
+                playoffConfig.semifinalLegs(), playoffConfig.finalLegs(), playoffConfig.thirdPlaceLegs()),
+            seasonPlayoffService.isDrawn(season.getId()),
             season.getApplicationDeadline(),
             season.getStatus(),
             season.getMaxRosterSize(),
@@ -399,6 +405,7 @@ public class SeasonController {
                     match.getAwayTeam().getId(),
                     match.getAwayTeam().getName(),
                     match.getKickoffAt(),
+                    match.getScheduleStatus(),
                     protocolStatus(match.getProtocol()),
                     protocolScore(match.getProtocol(), true),
                     protocolScore(match.getProtocol(), false)
@@ -412,6 +419,7 @@ public class SeasonController {
         SeasonPlayoffService.SeasonPlayoffBracketData data
     ) {
         Map<Long, List<Long>> matchIdsByTieId = playoffTieMatchRepository.findAllDetailedBySeasonId(seasonId).stream()
+            .filter(link -> link.getMatch().getScheduleStatus() != MatchScheduleStatus.CANCELLED)
             .collect(Collectors.groupingBy(
                 tieMatch -> tieMatch.getTie().getId(),
                 Collectors.mapping(tieMatch -> tieMatch.getMatch().getId(), Collectors.toList())
@@ -513,6 +521,8 @@ public class SeasonController {
         boolean playoffEnabled,
         Integer playoffTeamCount,
         boolean thirdPlaceEnabled,
+        SeasonPlayoffService.LegCounts playoffLegs,
+        boolean playoffDrawn,
         LocalDate applicationDeadline,
         SeasonStatus status,
         Integer maxRosterSize,
@@ -541,6 +551,7 @@ public class SeasonController {
         Boolean playoffEnabled,
         @jakarta.validation.constraints.Positive Integer playoffTeamCount,
         Boolean thirdPlaceEnabled,
+        SeasonPlayoffService.LegCounts playoffLegs,
         LocalDate applicationDeadline,
         SeasonStatus status,
         @jakarta.validation.constraints.Positive Integer maxRosterSize,
@@ -696,6 +707,7 @@ public class SeasonController {
         Long awayTeamId,
         String awayTeamName,
         OffsetDateTime kickoffAt,
+        MatchScheduleStatus scheduleStatus,
         MatchProtocolStatus status,
         Integer homeScore,
         Integer awayScore

@@ -50,20 +50,24 @@
             <h5>Предварительная сетка</h5>
             <span class="muted-text">{{ cup.regularTieLegs === 1 ? 'Один матч' : 'Два матча' }} в паре</span>
           </div>
-          <button class="btn-primary" type="button" :disabled="busy || cup.drawStatus !== 'DRAFT'" @click="$emit('confirm')">
+          <button class="btn-primary" type="button" :disabled="busy || !cup.penaltiesEnabled || cup.drawStatus !== 'DRAFT'" @click="$emit('confirm')">
             Утвердить сетку
           </button>
         </div>
 
+        <p v-if="!cup.penaltiesEnabled" class="muted-text">Перед утверждением включите серию пенальти в настройках Кубка.</p>
         <div v-if="rounds.length" class="cup-preview-rounds">
           <section v-for="round in rounds" :key="round.code" class="cup-preview-round">
             <h6>{{ round.label }}</h6>
             <div class="cup-preview-ties">
               <article v-for="tie in round.ties" :key="tie.id" class="cup-preview-tie">
                 <span class="cup-preview-pair">{{ pairTitle(tie, round) }}</span>
-                <div><strong>{{ tieTeamName(tie, 'home') }}</strong></div>
-                <div><strong>{{ tieTeamName(tie, 'away') }}</strong></div>
-                <small>{{ tie.status === 'BYE' ? 'Свободный проход' : matchesLabel(tie.legCount) }}</small>
+                <small v-if="tie.roundCode === 'THIRD_PLACE' && cup.teams.length === 3">Бронза проигравшему полуфинала без матча</small>
+                <template v-else>
+                  <div><strong>{{ tieTeamName(tie, 'home') }}</strong></div>
+                  <div v-if="tie.status !== 'BYE'"><strong>{{ tieTeamName(tie, 'away') }}</strong></div>
+                  <small>{{ tie.status === 'BYE' ? 'Свободный проход' : matchesLabel(tie.legCount) }}</small>
+                </template>
               </article>
             </div>
           </section>

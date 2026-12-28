@@ -12,6 +12,7 @@ import com.footballstats.backend.domain.Team;
 import com.footballstats.backend.domain.TourMatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.footballstats.backend.repository.SeasonRepository;
+import com.footballstats.backend.repository.SeasonPlayoffTieRepository;
 import com.footballstats.backend.repository.MatchEventRepository;
 import com.footballstats.backend.repository.SeasonStandingsConfigRepository;
 import com.footballstats.backend.repository.SeasonStandingsRowRepository;
@@ -40,6 +41,7 @@ public class SeasonStandingsService {
     private final MatchEventRepository matchEventRepository;
     private final SeasonStandingsConfigRepository seasonStandingsConfigRepository;
     private final SeasonStandingsRowRepository seasonStandingsRowRepository;
+    private final SeasonPlayoffTieRepository playoffTies;
     private final ObjectMapper objectMapper;
 
     public SeasonStandingsService(
@@ -49,6 +51,7 @@ public class SeasonStandingsService {
         MatchEventRepository matchEventRepository,
         SeasonStandingsConfigRepository seasonStandingsConfigRepository,
         SeasonStandingsRowRepository seasonStandingsRowRepository,
+        SeasonPlayoffTieRepository playoffTies,
         ObjectMapper objectMapper
     ) {
         this.seasonRepository = seasonRepository;
@@ -57,6 +60,7 @@ public class SeasonStandingsService {
         this.matchEventRepository = matchEventRepository;
         this.seasonStandingsConfigRepository = seasonStandingsConfigRepository;
         this.seasonStandingsRowRepository = seasonStandingsRowRepository;
+        this.playoffTies = playoffTies;
         this.objectMapper = objectMapper;
     }
 
@@ -71,18 +75,17 @@ public class SeasonStandingsService {
 
     @Transactional
     public void initializeSeasonStandings(Long seasonId, Long actorUserId) {
-        Season season = getExistingSeason(seasonId);
-        getOrCreateConfig(season, actorUserId);
         recalculateSeasonStandings(seasonId, actorUserId);
     }
 
     @Transactional
     public void recalculateSeasonStandings(Long seasonId, Long actorUserId) {
-        Season season = getExistingSeason(seasonId);
+        // Serialize replacement of the standings, including first-time configuration.
+        Season season = seasonRepository.findForUpdate(seasonId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Сезон не найден."));
         SeasonStandingsConfig config = getOrCreateConfig(season, actorUserId);
         List<Team> teams = seasonTeamRepository.findAllBySeasonIdOrderByTeamNameAsc(seasonId).stream()
             .map(SeasonTeam::getTeam)
-            .filter(Team::isActive)
             .toList();
 
         Map<Long, StandingsAccumulator> table = new LinkedHashMap<>();
@@ -130,6 +133,10 @@ public class SeasonStandingsService {
         }
         List<StandingsAccumulator> sortedRows = sortByRules(new ArrayList<>(table.values()), rankingRules, matchResults, config);
 
+        for (var tie : playoffTies.findAllDetailedBySeasonId(seasonId)) {
+            validateSeed(sortedRows, tie.getHomeSeed(), tie.getHomeTeam());
+            validateSeed(sortedRows, tie.getAwaySeed(), tie.getAwayTeam());
+        }
         seasonStandingsRowRepository.deleteAllBySeason_Id(seasonId);
         seasonStandingsRowRepository.flush();
 
@@ -159,6 +166,28 @@ public class SeasonStandingsService {
         seasonStandingsConfigRepository.save(config);
     }
 
+    private void validateSeed(List<StandingsAccumulator> rows, Integer seed, Team team) {
+        if (seed == null || team == null) return;
+        if (seed < 1 || seed > rows.size() || !team.getId().equals(rows.get(seed - 1).team().getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Изменение затрагивает посев уже сформированного плей-офф. Место " + seed + " закреплено за командой «" + team.getName() + "».");
+        }
+    }
+
+    // Unicode places ё after я. Compare it as a separate letter immediately after е.
+    private static int compareNames(String left, String right) {
+        int common = Math.min(left.length(), right.length());
+        for (int i = 0; i < common; i++) {
+            char a = Character.toLowerCase(left.charAt(i));
+            char b = Character.toLowerCase(right.charAt(i));
+            if (a == b) continue;
+            if (a == 'ё') return b <= 'е' ? 1 : -1;
+            if (b == 'ё') return a <= 'е' ? -1 : 1;
+            return Character.compare(a, b);
+        }
+        return Integer.compare(left.length(), right.length());
+    }
+
     private List<StandingsAccumulator> sortByRules(
         List<StandingsAccumulator> group,
         List<String> rules,
@@ -168,18 +197,14 @@ public class SeasonStandingsService {
         if (group.size() <= 1) {
             return group;
         }
-        if (rules.isEmpty()) {
-            group.sort((left, right) -> left.team().getName().compareToIgnoreCase(right.team().getName()));
+        if (rules.isEmpty() || StandingsRankingRules.ALPHABETICAL.equals(rules.getFirst())) {
+            group.sort(java.util.Comparator.comparing((StandingsAccumulator row) -> row.team().getName(),
+                SeasonStandingsService::compareNames).thenComparing(row -> row.team().getId()));
             return group;
         }
 
-        String currentRule = rules.get(0);
+        String currentRule = rules.getFirst();
         List<String> remainingRules = rules.subList(1, rules.size());
-        if (StandingsRankingRules.ALPHABETICAL.equals(currentRule)) {
-            group.sort((left, right) -> left.team().getName().compareToIgnoreCase(right.team().getName()));
-            return group;
-        }
-
         if (StandingsRankingRules.HEAD_TO_HEAD.equals(currentRule)) {
             return sortByHeadToHead(group, remainingRules, matchResults, config);
         }

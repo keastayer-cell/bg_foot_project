@@ -123,6 +123,8 @@ public class NotificationQueueRepository {
                 update mailer.notification_event
                    set attempt_count = ?,
                        status = 'SENT',
+                       payload_json = case when event_type = 'PASSWORD_RESET_REQUESTED'
+                           then payload_json - 'resetLink' else payload_json end,
                        processed_at = now(),
                        locked_at = null,
                        processing_started_at = null,
@@ -141,7 +143,7 @@ public class NotificationQueueRepository {
         }
 
         insertEventLog(event.id(), "SENT", "Письмо успешно отправлено");
-        insertDeliveryLog(event.id(), nextAttemptNumber, event.recipientEmail(), subject, body, result.transportType(), result.providerMessageId(), "SENT", null);
+        insertDeliveryLog(event.id(), nextAttemptNumber, event.recipientEmail(), subject, deliveryBody(event, body), result.transportType(), result.providerMessageId(), "SENT", null);
         return true;
     }
 
@@ -165,6 +167,8 @@ public class NotificationQueueRepository {
                 update mailer.notification_event
                    set attempt_count = ?,
                        status = ?,
+                       payload_json = case when ? and event_type = 'PASSWORD_RESET_REQUESTED'
+                           then payload_json - 'resetLink' else payload_json end,
                        next_retry_at = case when ? then next_retry_at else now() + (? * interval '1 second') end,
                        processed_at = case when ? then now() else null end,
                        locked_at = null,
@@ -178,6 +182,7 @@ public class NotificationQueueRepository {
             nextAttemptNumber,
             nextStatus,
             dead,
+            dead,
             nextRetryDelaySeconds,
             dead,
             truncateError(errorText),
@@ -189,7 +194,7 @@ public class NotificationQueueRepository {
         }
 
         insertEventLog(event.id(), nextStatus, dead ? "Событие переведено в DEAD после исчерпания попыток" : "Попытка отправки завершилась ошибкой, событие оставлено на повтор");
-        insertDeliveryLog(event.id(), nextAttemptNumber, event.recipientEmail(), subject, body, "INTERNAL", null, nextStatus, errorText);
+        insertDeliveryLog(event.id(), nextAttemptNumber, event.recipientEmail(), subject, deliveryBody(event, body), "INTERNAL", null, nextStatus, errorText);
         return true;
     }
 
@@ -238,6 +243,10 @@ public class NotificationQueueRepository {
             status,
             truncateError(errorText)
         );
+    }
+
+    private String deliveryBody(NotificationEventRecord event, String body) {
+        return "PASSWORD_RESET_REQUESTED".equals(event.eventType()) ? "[ссылка скрыта]" : body;
     }
 
     private String truncateError(String errorText) {

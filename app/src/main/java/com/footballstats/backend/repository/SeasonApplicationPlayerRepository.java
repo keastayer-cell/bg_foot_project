@@ -28,6 +28,14 @@ public interface SeasonApplicationPlayerRepository extends JpaRepository<SeasonA
 
     java.util.Optional<SeasonApplicationPlayer> findByApplication_IdAndPlayer_Id(Long applicationId, Long playerId);
 
+    @Query("""
+        select count(r) > 0 from SeasonApplicationPlayer r
+        where r.application.season.id = :seasonId and r.application.team.id <> :teamId
+          and r.application.status = com.footballstats.backend.domain.SeasonApplicationStatus.SUBMITTED
+          and r.player.id in :ids
+        """)
+    boolean reservedByOtherTeam(Long seasonId, Long teamId, Collection<Long> ids);
+
     void deleteByApplication_Id(Long applicationId);
 
     interface ApplicationPlayerCount {

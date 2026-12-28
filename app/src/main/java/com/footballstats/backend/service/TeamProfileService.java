@@ -131,8 +131,8 @@ public class TeamProfileService {
         if (protocol == null || protocol.getHomeScore() == null || protocol.getAwayScore() == null) {
             return false;
         }
-        return protocol.getStatus() == MatchProtocolStatus.FINISHED
-            || protocol.getStatus() == MatchProtocolStatus.VERIFIED;
+        return protocol.getStatus() == MatchProtocolStatus.VERIFIED
+            && match.getScheduleStatus() != com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED;
     }
 
     private TeamMatchData toMatchData(Long teamId, TourMatch match) {

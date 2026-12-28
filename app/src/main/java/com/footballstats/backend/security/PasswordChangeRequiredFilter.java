@@ -67,6 +67,6 @@ public class PasswordChangeRequiredFilter extends OncePerRequestFilter {
             return true;
         }
         return "POST".equalsIgnoreCase(method)
-            && ("/api/auth/change-password".equals(path) || "/api/account/password".equals(path));
+            && ("/api/auth/logout".equals(path) || "/api/auth/change-password".equals(path) || "/api/account/password".equals(path));
     }
 }

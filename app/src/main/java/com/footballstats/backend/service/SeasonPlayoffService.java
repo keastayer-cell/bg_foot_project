@@ -68,8 +68,22 @@ public class SeasonPlayoffService {
         this.tourMatchRepository = tourMatchRepository;
     }
 
+    public record LegCounts(int roundOf16, int quarterfinal, int semifinal, int finalLegs, int thirdPlace) {
+        public LegCounts {
+            if (List.of(roundOf16, quarterfinal, semifinal, finalLegs, thirdPlace).stream().anyMatch(n -> n < 1 || n > 2)) {
+                throw new IllegalArgumentException("В каждой паре плей-офф должно быть 1 или 2 матча.");
+            }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isDrawn(Long seasonId) {
+        return seasonPlayoffBracketRepository.findBySeason_Id(seasonId)
+            .map(SeasonPlayoffBracket::isRegularSeasonCompleted).orElse(false);
+    }
+
     @Transactional
-    public SeasonPlayoffConfig syncSeasonPlayoffConfig(Long seasonId, boolean enabled, Integer teamCount, boolean thirdPlaceEnabled, Long actorUserId) {
+    public SeasonPlayoffConfig syncSeasonPlayoffConfig(Long seasonId, boolean enabled, Integer teamCount, boolean thirdPlaceEnabled, LegCounts legs, Long actorUserId) {
         Season season = getExistingSeason(seasonId);
         SeasonPlayoffConfig config = seasonPlayoffConfigRepository.findBySeason_Id(seasonId)
             .orElseGet(SeasonPlayoffConfig::new);
@@ -85,6 +99,22 @@ public class SeasonPlayoffService {
             throw new IllegalArgumentException("Матч за 3 место доступен только для плей-офф минимум на 4 команды.");
         }
 
+        if (isDrawn(seasonId)) {
+            var previous = new LegCounts(config.getRoundOf16Legs(), config.getQuarterfinalLegs(),
+                config.getSemifinalLegs(), config.getFinalLegs(), config.getThirdPlaceLegs());
+            if (config.isEnabled() != enabled || !java.util.Objects.equals(config.getTeamCount(), teamCount)
+                    || config.isThirdPlaceEnabled() != thirdPlaceEnabled || (legs != null && !legs.equals(previous))) {
+                throw new IllegalArgumentException("После формирования сетки менять формат плей-офф нельзя.");
+            }
+            return config;
+        }
+        if (legs != null) {
+            config.setRoundOf16Legs(legs.roundOf16());
+            config.setQuarterfinalLegs(legs.quarterfinal());
+            config.setSemifinalLegs(legs.semifinal());
+            config.setFinalLegs(legs.finalLegs());
+            config.setThirdPlaceLegs(legs.thirdPlace());
+        }
         config.setEnabled(enabled);
         config.setTeamCount(enabled ? teamCount : null);
         config.setThirdPlaceEnabled(enabled && teamCount != null && teamCount >= 4 && thirdPlaceEnabled);
@@ -134,6 +164,8 @@ public class SeasonPlayoffService {
     @Transactional
     public Season completeRegularSeason(Long seasonId, Long actorUserId) {
         Season season = getExistingSeason(seasonId);
+        season.requireEditable();
+        if (season.getStatus() != SeasonStatus.ACTIVE) throw new IllegalArgumentException("Сначала активируйте сезон.");
         List<Tour> regularTours = tourRepository.findAllBySeason_IdAndStageTypeOrderBySortOrderAscIdAsc(seasonId, SeasonStructureService.REGULAR_STAGE).stream()
             .filter(Tour::isActive)
             .toList();
@@ -184,11 +216,10 @@ public class SeasonPlayoffService {
         seasonStandingsService.recalculateSeasonStandings(seasonId, actorUserId);
 
         SeasonPlayoffConfig config = seasonPlayoffConfigRepository.findBySeason_Id(seasonId)
-            .orElseGet(() -> syncSeasonPlayoffConfig(seasonId, season.isPlayoffEnabled(), season.getPlayoffTeamCount(), false, actorUserId));
+            .orElseGet(() -> syncSeasonPlayoffConfig(seasonId, season.isPlayoffEnabled(), season.getPlayoffTeamCount(), false, null, actorUserId));
 
         if (!config.isEnabled() || config.getTeamCount() == null) {
             // Завершение чемпионата не закрывает сезон-контейнер: параллельные Кубки могут продолжаться.
-            season.setStatus(SeasonStatus.ACTIVE);
             season.setUpdatedByUserId(actorUserId);
             season.setUpdatedAt(OffsetDateTime.now());
             return seasonRepository.save(season);
@@ -234,7 +265,6 @@ public class SeasonPlayoffService {
             .orElse(0);
         syncPlayoffTours(season, config, actorUserId, lastRegularSortOrder, regularMatches.get(0).getTour().getCompetition());
 
-        season.setStatus(SeasonStatus.ACTIVE);
         season.setUpdatedByUserId(actorUserId);
         season.setUpdatedAt(now);
         return seasonRepository.save(season);

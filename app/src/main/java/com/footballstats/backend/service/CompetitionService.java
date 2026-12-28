@@ -20,6 +20,7 @@ public class CompetitionService {
     private final SeasonTeamRepository seasonTeamRepository;
     private final SeasonPlayerRepository seasonPlayerRepository;
     private final TeamRepository teamRepository;
+    private final MatchScheduleGuard scheduleGuard;
     private final PlayerRepository playerRepository;
     private final TourRepository tourRepository;
     private final TourMatchRepository tourMatchRepository;
@@ -35,6 +36,7 @@ public class CompetitionService {
         SeasonTeamRepository seasonTeamRepository,
         SeasonPlayerRepository seasonPlayerRepository,
         TeamRepository teamRepository,
+        MatchScheduleGuard scheduleGuard,
         PlayerRepository playerRepository,
         TourRepository tourRepository,
         TourMatchRepository tourMatchRepository,
@@ -49,6 +51,7 @@ public class CompetitionService {
         this.seasonTeamRepository = seasonTeamRepository;
         this.seasonPlayerRepository = seasonPlayerRepository;
         this.teamRepository = teamRepository;
+        this.scheduleGuard = scheduleGuard;
         this.playerRepository = playerRepository;
         this.tourRepository = tourRepository;
         this.tourMatchRepository = tourMatchRepository;
@@ -61,6 +64,7 @@ public class CompetitionService {
         return competitionRepository.findBySeason_IdAndTypeAndActiveTrue(seasonId, CompetitionType.CHAMPIONSHIP)
             .orElseGet(() -> {
                 Season season = getSeason(seasonId);
+                season.requireEditable();
                 Competition competition = new Competition();
                 competition.setSeason(season);
                 competition.setName("Чемпионат");
@@ -103,6 +107,7 @@ public class CompetitionService {
             throw new IllegalArgumentException("В этом сезоне уже есть чемпионат.");
         }
         Season season = getSeason(seasonId);
+        season.requireEditable();
         String name = rawName == null ? "" : rawName.trim();
         if (name.isEmpty()) throw new IllegalArgumentException("Укажите название чемпионата.");
         Competition competition = new Competition();
@@ -127,12 +132,39 @@ public class CompetitionService {
         Competition competition = competitionRepository.findDetailedById(competitionId)
             .filter(item -> item.isActive() && item.getSeason().getId().equals(seasonId) && item.getType() == CompetitionType.CHAMPIONSHIP)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Чемпионат не найден."));
+        competition.getSeason().requireEditable();
         String name = rawName == null ? "" : rawName.trim();
         if (name.isEmpty()) throw new IllegalArgumentException("Укажите название чемпионата.");
         competition.setName(name);
         competition.setUpdatedByUserId(actorUserId);
         competition.setUpdatedAt(OffsetDateTime.now());
         return toData(competitionRepository.save(competition));
+    }
+
+    void activateChampionship(Long seasonId, Long actorUserId) {
+        competitionRepository.findBySeason_IdAndTypeAndActiveTrue(seasonId, CompetitionType.CHAMPIONSHIP)
+            .filter(item -> "DRAFT".equals(item.getStatus()))
+            .ifPresent(item -> {
+                item.setStatus("ACTIVE");
+                item.setUpdatedByUserId(actorUserId);
+                item.setUpdatedAt(OffsetDateTime.now());
+            });
+    }
+
+    void checkSeasonCompletion(Long seasonId) {
+        for (var item : competitionRepository.findAllActiveDetailedBySeasonId(seasonId)) {
+            if ("FINISHED".equals(item.getStatus())) continue;
+            if ("DRAFT".equals(item.getStatus()) && !"CONFIRMED".equals(item.getDrawStatus())) continue;
+            throw new IllegalArgumentException("Сначала завершите турнир «" + item.getName() + "».");
+        }
+        for (var match : tourMatchRepository.findAllActiveDetailedByAnyCompetitionSeasonId(seasonId)) {
+            var competition = match.getTour().getCompetition();
+            if (competition != null && (!competition.isActive() || "DRAFT".equals(competition.getStatus()))) continue;
+            if (match.getScheduleStatus() == MatchScheduleStatus.CANCELLED) continue;
+            if (match.getProtocol() == null || match.getProtocol().getStatus() != MatchProtocolStatus.VERIFIED) {
+                throw new IllegalArgumentException("В сезоне остались неподтверждённые матчи.");
+            }
+        }
     }
 
     @Transactional
@@ -148,6 +180,7 @@ public class CompetitionService {
     @Transactional
     public CompetitionData createCup(Long seasonId, CompetitionSettings settings, Long actorUserId) {
         Season season = getSeason(seasonId);
+        season.requireEditable();
         Competition competition = new Competition();
         competition.setSeason(season);
         competition.setType(CompetitionType.CUP);
@@ -162,6 +195,7 @@ public class CompetitionService {
     @com.footballstats.backend.audit.AuditedAction(entity="COMPETITION",idParam="competitionId",action="COMPETITION_UPDATED",actorParam="actorUserId")
     public CompetitionData updateCup(Long seasonId, Long competitionId, CompetitionSettings settings, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if ("CONFIRMED".equals(competition.getDrawStatus())) {
             throw new IllegalArgumentException("Нельзя менять основные правила после утверждения кубковой сетки.");
         }
@@ -178,6 +212,7 @@ public class CompetitionService {
     @com.footballstats.backend.audit.AuditedAction(entity="COMPETITION",idParam="competitionId",action="DEACTIVATED",actorParam="actorUserId")
     public CompetitionData deactivate(Long seasonId, Long competitionId, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         competition.setActive(false);
         competition.setUpdatedByUserId(actorUserId);
         competition.setUpdatedAt(OffsetDateTime.now());
@@ -187,6 +222,7 @@ public class CompetitionService {
     @Transactional
     public CompetitionData draw(Long seasonId, Long competitionId, List<Long> orderedTeamIds, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if ("CONFIRMED".equals(competition.getDrawStatus())) {
             throw new IllegalArgumentException("Сетка уже утверждена.");
         }
@@ -198,8 +234,7 @@ public class CompetitionService {
         }
 
         List<Team> drawOrder = resolveDrawOrder(participants, orderedTeamIds);
-        cupTieRepository.deleteAllByCompetition_Id(competitionId);
-        cupTieRepository.flush();
+        clearDraft(competitionId);
         generateBracket(competition, drawOrder);
         competition.setDrawStatus("DRAFT");
         competition.setUpdatedByUserId(actorUserId);
@@ -210,6 +245,13 @@ public class CompetitionService {
     @Transactional
     public CompetitionData confirmDraw(Long seasonId, Long competitionId, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
+        if ("CONFIRMED".equals(competition.getDrawStatus())) {
+            throw new IllegalArgumentException("Сетка уже утверждена.");
+        }
+        if (!competition.isPenaltiesEnabled()) {
+            throw new IllegalArgumentException("Перед утверждением сетки включите серию пенальти в настройках Кубка.");
+        }
         if (cupTieRepository.findAllDetailedByCompetitionId(competitionId).isEmpty()) {
             throw new IllegalArgumentException("Сначала проведите жеребьевку.");
         }
@@ -223,6 +265,7 @@ public class CompetitionService {
     @Transactional
     public CompetitionData scheduleTie(Long seasonId, Long competitionId, Long tieId, List<OffsetDateTime> kickoffDates, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if (!"CONFIRMED".equals(competition.getDrawStatus())) {
             throw new IllegalArgumentException("Сначала утвердите кубковую сетку.");
         }
@@ -259,6 +302,7 @@ public class CompetitionService {
             match.setTour(round);
             match.setHomeTeam(reverse ? tie.getAwayTeam() : tie.getHomeTeam());
             match.setAwayTeam(reverse ? tie.getHomeTeam() : tie.getAwayTeam());
+            scheduleGuard.check(match.getHomeTeam().getId(), match.getAwayTeam().getId(), dates.get(index), null);
             match.setKickoffAt(dates.get(index));
             match.setCreatedByUserId(actorUserId);
             match.setUpdatedByUserId(actorUserId);
@@ -293,16 +337,18 @@ public class CompetitionService {
                 boolean home = next.getHomeSourceTie() != null && tie.getId().equals(next.getHomeSourceTie().getId());
                 boolean away = next.getAwaySourceTie() != null && tie.getId().equals(next.getAwaySourceTie().getId());
                 if (!home && !away) continue;
-                if (!cupTieMatchRepository.findAllDetailedByTieId(next.getId()).isEmpty() || next.getWinnerTeam() != null) {
+                if (!cupTieMatchRepository.findAllDetailedByTieId(next.getId()).isEmpty()
+                        || (next.getWinnerTeam() != null && !automaticBronze(next))) {
                     throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Следующий матч Кубка уже назначен. Изменение результата заблокировано.");
                 }
+                if (automaticBronze(next)) next.setWinnerTeam(null);
                 if (home) next.setHomeTeam(null);
                 if (away) next.setAwayTeam(null);
                 next.setStatus("PLANNED");
                 next.setUpdatedAt(OffsetDateTime.now());
             }
-            if ("FINAL".equals(tie.getRoundCode())) {
+            if ("FINISHED".equals(tie.getCompetition().getStatus())) {
                 tie.getCompetition().setStatus("ACTIVE");
                 tie.getCompetition().setUpdatedAt(OffsetDateTime.now());
             }
@@ -345,6 +391,7 @@ public class CompetitionService {
     @Transactional
     public CompetitionData chooseTieWinner(Long seasonId, Long competitionId, Long tieId, Integer homePenaltyScore, Integer awayPenaltyScore) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if (!competition.isPenaltiesEnabled()) {
             throw new IllegalArgumentException("Ручной выбор победителя доступен только при включенной серии пенальти.");
         }
@@ -368,13 +415,21 @@ public class CompetitionService {
         return toData(competition);
     }
 
+    private boolean automaticBronze(CupTie tie) {
+        if (!"THIRD_PLACE".equals(tie.getRoundCode())) return false;
+        // A three-team draft generated before automatic bronze may still reference the bye.
+        return tie.getHomeSourceTie() == null || tie.getAwaySourceTie() == null
+            || "BYE".equals(tie.getHomeSourceTie().getStatus()) || "BYE".equals(tie.getAwaySourceTie().getStatus());
+    }
+
     private void finishTie(CupTie tie, Team winner) {
         Team loser = winner.getId().equals(tie.getHomeTeam().getId()) ? tie.getAwayTeam() : tie.getHomeTeam();
         tie.setWinnerTeam(winner);
         tie.setStatus("FINISHED");
         tie.setUpdatedAt(OffsetDateTime.now());
         cupTieRepository.save(tie);
-        for (CupTie next : cupTieRepository.findAllDetailedByCompetitionId(tie.getCompetition().getId())) {
+        var allTies = cupTieRepository.findAllDetailedByCompetitionId(tie.getCompetition().getId());
+        for (CupTie next : allTies) {
             boolean changed = false;
             if (next.getHomeSourceTie() != null && next.getHomeSourceTie().getId().equals(tie.getId())) {
                 next.setHomeTeam("LOSER".equals(next.getHomeSourceResult()) ? loser : winner);
@@ -385,12 +440,17 @@ public class CompetitionService {
                 changed = true;
             }
             if (changed) {
-                if (next.getHomeTeam() != null && next.getAwayTeam() != null) next.setStatus("READY");
+                if (automaticBronze(next)) {
+                    next.setWinnerTeam(loser);
+                    next.setStatus("BYE");
+                } else if (next.getHomeTeam() != null && next.getAwayTeam() != null) {
+                    next.setStatus("READY");
+                }
                 next.setUpdatedAt(OffsetDateTime.now());
                 cupTieRepository.save(next);
             }
         }
-        if ("FINAL".equals(tie.getRoundCode())) {
+        if (allTies.stream().allMatch(item -> item.getWinnerTeam() != null)) {
             Competition competition = tie.getCompetition();
             competition.setStatus("FINISHED");
             competition.setUpdatedAt(OffsetDateTime.now());
@@ -426,6 +486,7 @@ public class CompetitionService {
     @Transactional
     public List<RosterPlayerData> addRosterPlayers(Long seasonId, Long competitionId, Long teamId, List<Long> playerIds, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if (competition.getRosterMode() != CompetitionRosterMode.OWN) {
             throw new IllegalArgumentException("У этого Кубка используется общая заявка сезона.");
         }
@@ -433,8 +494,15 @@ public class CompetitionService {
             throw new IllegalArgumentException("Команда не участвует в этом Кубке.");
         }
         List<Long> uniqueIds = playerIds == null ? List.of() : playerIds.stream().filter(Objects::nonNull).distinct().toList();
-        Set<Long> existingIds = rosterRepository.findAllActiveDetailedByCompetitionId(competitionId).stream()
-            .filter(item -> item.getTeam().getId().equals(teamId))
+        Set<Long> eligibleIds = seasonPlayerRepository.findAllActiveDetailedBySeasonIdAndTeamId(seasonId, teamId).stream()
+            .map(item -> item.getPlayer().getId()).collect(java.util.stream.Collectors.toSet());
+        if (!eligibleIds.containsAll(uniqueIds)) {
+            throw new IllegalArgumentException("Игрок должен быть заявлен за эту команду в сезоне.");
+        }
+        var teamRoster = rosterRepository.findAllActiveDetailedByCompetitionId(competitionId).stream()
+            .filter(item -> item.getTeam().getId().equals(teamId)).toList();
+        Set<Long> existingIds = teamRoster.stream()
+            .filter(item -> eligibleIds.contains(item.getPlayer().getId()))
             .map(item -> item.getPlayer().getId())
             .collect(java.util.stream.Collectors.toSet());
         long additions = uniqueIds.stream().filter(id -> !existingIds.contains(id)).count();
@@ -442,11 +510,18 @@ public class CompetitionService {
         if (limit != null && existingIds.size() + additions > limit) {
             throw new IllegalArgumentException("Будет превышен лимит заявки Кубка: " + limit + ".");
         }
+        // A replaced player must not reclaim a filled slot on returning to the season.
+        if (limit != null && additions > 0 && teamRoster.size() + additions > limit) {
+            for (var entry : teamRoster) {
+                if (!eligibleIds.contains(entry.getPlayer().getId())) {
+                    entry.setActive(false);
+                    entry.setUpdatedByUserId(actorUserId);
+                    entry.setUpdatedAt(OffsetDateTime.now());
+                }
+            }
+        }
         Team team = teamRepository.findById(teamId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Команда не найдена."));
         for (Long playerId : uniqueIds) {
-            if (!seasonPlayerRepository.existsBySeason_IdAndTeam_IdAndPlayer_IdAndActiveTrue(seasonId, teamId, playerId)) {
-                throw new IllegalArgumentException("Игрок должен быть заявлен за эту команду в сезоне.");
-            }
             Player player = playerRepository.findById(playerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден."));
             CompetitionRosterPlayer rosterPlayer = rosterRepository.findByCompetition_IdAndPlayer_Id(competitionId, playerId).orElseGet(CompetitionRosterPlayer::new);
             if (rosterPlayer.getCompetition() == null) {
@@ -483,6 +558,7 @@ public class CompetitionService {
     @Transactional
     public List<RosterPlayerData> removeRosterPlayer(Long seasonId, Long competitionId, Long teamId, Long playerId, Long actorUserId) {
         Competition competition = getCup(seasonId, competitionId);
+        competition.getSeason().requireEditable();
         if (competition.getRosterMode() != CompetitionRosterMode.OWN) {
             throw new IllegalArgumentException("У этого Кубка используется общая заявка сезона.");
         }
@@ -523,6 +599,10 @@ public class CompetitionService {
             throw new IllegalArgumentException("Соревнование с таким названием уже существует в сезоне.");
         }
         int playersOnField = positive(settings.playersOnField(), 11, "Количество игроков на поле");
+        if (settings.rosterMode() == CompetitionRosterMode.OWN && settings.maxRosterSize() != null
+                && settings.maxRosterSize() < playersOnField) {
+            throw new IllegalArgumentException("Лимит заявки Кубка не может быть меньше стартового состава.");
+        }
         Integer matchRoster = settings.matchRosterSize();
         if (matchRoster != null && matchRoster < playersOnField) throw new IllegalArgumentException("Состав на матч не может быть меньше стартового состава.");
         competition.setName(name);
@@ -570,7 +650,7 @@ public class CompetitionService {
         Map<Long, Team> byId = participants.stream().collect(java.util.stream.Collectors.toMap(Team::getId, item -> item));
         if (orderedIds != null && !orderedIds.isEmpty()) {
             List<Long> unique = orderedIds.stream().distinct().toList();
-            if (unique.size() != participants.size() || !byId.keySet().equals(new HashSet<>(unique))) {
+            if (unique.size() != orderedIds.size() || unique.size() != participants.size() || !byId.keySet().equals(new HashSet<>(unique))) {
                 throw new IllegalArgumentException("Ручная расстановка должна содержать все команды Кубка ровно по одному разу.");
             }
             return unique.stream().map(byId::get).toList();
@@ -619,11 +699,18 @@ public class CompetitionService {
             }
             previous = current;
         }
-        if (competition.isThirdPlaceEnabled() && rounds >= 2) {
+        if ((teams.size() == 3 || competition.isThirdPlaceEnabled()) && rounds >= 2) {
             List<CupTie> semifinals = cupTieRepository.findAllDetailedByCompetitionId(competition.getId()).stream()
                 .filter(tie -> tie.getRoundOrder() == rounds - 1).toList();
             if (semifinals.size() == 2) {
                 CupTie tie = baseTie(competition, "THIRD_PLACE", rounds + 1, 1, competition.getThirdPlaceLegs());
+                if (teams.size() == 3) {
+                    tie.setHomeSourceTie(semifinals.get(1));
+                    tie.setHomeSourceResult("LOSER");
+                    tie.setTitle("Третье место без игры");
+                    cupTieRepository.save(tie);
+                    return;
+                }
                 tie.setHomeSourceTie(semifinals.get(0));
                 tie.setAwaySourceTie(semifinals.get(1));
                 tie.setHomeSourceResult("LOSER");
@@ -668,8 +755,13 @@ public class CompetitionService {
         return round == totalRounds ? competition.getFinalLegs() : competition.getRegularTieLegs();
     }
 
+    private void clearDraft(Long competitionId) {
+        cupTieRepository.detachDraftSources(competitionId);
+        cupTieRepository.deleteAllByCompetition_Id(competitionId);
+    }
+
     private void resetDraw(Competition competition) {
-        cupTieRepository.deleteAllByCompetition_Id(competition.getId());
+        clearDraft(competition.getId());
         competition.setDrawStatus("NOT_DRAWN");
         competitionRepository.save(competition);
     }

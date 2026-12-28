@@ -54,7 +54,7 @@
         </div>
       </slot>
       <section class="lineup-grid">
-        <article class="match-section lineup-card" v-for="lineup in lineupCards" :key="lineup.teamId">
+        <article class="match-section lineup-card" :class="{ 'editing-stats': showProtocolEditor }" v-for="lineup in lineupCards" :key="lineup.teamId">
           <div class="section-head match-section-head">
             <div>
               <slot name="lineup-title" :lineup="lineup" :match="match">
@@ -66,7 +66,10 @@
 
           <div v-if="(showProtocolEditor || isVerifiedProtocol) && lineup.players?.length" class="lineup-stats-head" aria-hidden="true">
             <span class="lineup-stats-player-label">Игрок</span>
-            <span class="lineup-stat-heading goals-heading" title="Голы">⚽</span>
+            <template v-if="showProtocolEditor">
+              <span v-for="field in scoringFields" :key="field.key" class="lineup-stat-heading" :title="field.label">{{ field.short }}</span>
+            </template>
+            <span v-else class="lineup-stat-heading goals-heading" title="Голы">⚽</span>
             <span class="lineup-stat-heading yellow-heading" title="Желтые карточки"><span class="heading-card"></span></span>
             <span class="lineup-stat-heading red-heading" title="Красные карточки"><span class="heading-card"></span></span>
           </div>
@@ -85,27 +88,34 @@
                   <slot name="player" :player="player" :display-name="lineupPlayerDisplayName(lineup, player)">
                     <span class="player-name-single-line">{{ lineupPlayerDisplayName(lineup, player) }}</span>
                   </slot>
+                  <template v-if="isVerifiedProtocol && !showProtocolEditor">
+                    <template v-for="field in scoringFields.slice(1)" :key="field.key">
+                      <strong v-if="savedStatsFor(lineup.teamId, player.playerId)[field.key]" :title="field.label">
+                        {{ field.short }}×{{ savedStatsFor(lineup.teamId, player.playerId)[field.key] }}
+                      </strong>
+                    </template>
+                  </template>
                   <span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
                   <span v-if="player.suspended" class="player-suspension-badge" :title="player.suspensionReason || 'Игрок дисквалифицирован'">Дискв.</span>
                 </div>
               </div>
 
               <template v-if="showProtocolEditor">
-                <label class="lineup-stat-cell goals-stat-cell" title="Голы">
+                <label v-for="field in scoringFields" :key="field.key" class="lineup-stat-cell goals-stat-cell" :title="field.label">
                   <input
-                    v-model.number="findOrCreateDraftPlayerStat(lineup, player).goals"
-                    :disabled="protocolSaving || isTechnicalDefeatDraft"
+                    v-model.number="findOrCreateDraftPlayerStat(lineup, player)[field.key]"
+                    :disabled="protocolSaving || technicalOnly || isTechnicalDefeatDraft"
                     min="0"
                     type="number"
                     class="lineup-stat-input"
-                    aria-label="Голы"
+                    :aria-label="field.label"
                   />
                 </label>
                 <label class="lineup-stat-cell yellow-stat-cell" title="Желтые карточки">
                   <input
                     v-model.number="findOrCreateDraftPlayerStat(lineup, player).yellowCards"
                     :max="findOrCreateDraftPlayerStat(lineup, player).redCards ? 1 : 2"
-                    :disabled="protocolSaving || isTechnicalDefeatDraft"
+                    :disabled="protocolSaving || technicalOnly || isTechnicalDefeatDraft"
                     min="0"
                     type="number"
                     class="lineup-stat-input"
@@ -123,7 +133,7 @@
                   <input
                     v-model.number="findOrCreateDraftPlayerStat(lineup, player).redCards"
                     max="1"
-                    :disabled="protocolSaving || isTechnicalDefeatDraft"
+                    :disabled="protocolSaving || technicalOnly || isTechnicalDefeatDraft"
                     min="0"
                     type="number"
                     class="lineup-stat-input"
@@ -222,7 +232,7 @@
         <div class="section-head match-section-head">
           <div>
             <h3 class="section-title">Протокол матча</h3>
-            <p class="muted-text">Администратор или рефери заполняет протокол по уже поданным составам. События формируются автоматически.</p>
+            <p class="muted-text">Для обычного результата нужны обе заявки. При неявке укажите проигравшую команду и причину.</p>
           </div>
           <span class="muted-text">{{ protocolSaving ? 'Сохранение...' : protocolEditorRoleLabel }}</span>
         </div>
@@ -230,87 +240,88 @@
         <p class="error-text" v-if="protocolError">{{ protocolError }}</p>
         <p class="muted-text" v-else-if="protocolNotice">{{ protocolNotice }}</p>
 
-        <p class="empty-text" v-if="!hasSubmittedLineups && !canBypassLineupsForProtocol">Администратор может сам сформировать составы обеих команд выше, а затем заполнить протокол.</p>
-        <p class="muted-text" v-else-if="!hasSubmittedLineups">Тестовый режим SUPER_ADMIN: можно сохранить протокол, изменив только счет матча, без составов и статистики игроков.</p>
+        <p class="muted-text" v-if="!hasSubmittedLineups && canBypassLineupsForProtocol">Суперадминистратор может сохранить счёт без составов и статистики игроков.</p>
+        <div class="protocol-referee-grid">
+          <label class="protocol-referee-field">
+            <span class="protocol-referee-label">Главный арбитр</span>
+            <select v-model="protocolDraft.chiefRefereeId" :disabled="protocolSaving">
+              <option value="">— не выбран —</option>
+              <option v-for="referee in availableRefereeOptions" :key="`chief-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
+            </select>
+          </label>
+          <label class="protocol-referee-field">
+            <span class="protocol-referee-label">Помощник 1</span>
+            <select v-model="protocolDraft.assistantRefereeOneId" :disabled="protocolSaving">
+              <option value="">— не выбран —</option>
+              <option v-for="referee in availableRefereeOptions" :key="`assistant-one-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
+            </select>
+          </label>
+          <label class="protocol-referee-field">
+            <span class="protocol-referee-label">Помощник 2</span>
+            <select v-model="protocolDraft.assistantRefereeTwoId" :disabled="protocolSaving">
+              <option value="">— не выбран —</option>
+              <option v-for="referee in availableRefereeOptions" :key="`assistant-two-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted-text protocol-referee-empty" v-if="!availableRefereeOptions.length">Для сезона этого матча пока не привязано ни одного судьи.</p>
 
-        <template v-if="hasSubmittedLineups || canBypassLineupsForProtocol">
-          <div class="protocol-referee-grid">
-            <label class="protocol-referee-field">
-              <span class="protocol-referee-label">Главный арбитр</span>
-              <select v-model="protocolDraft.chiefRefereeId" :disabled="protocolSaving">
-                <option value="">— не выбран —</option>
-                <option v-for="referee in availableRefereeOptions" :key="`chief-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
-              </select>
+        <div class="protocol-layout-top">
+          <article class="protocol-side-card protocol-side-card-left">
+            <h4 class="section-title">{{ match.homeTeam.name }}</h4>
+            <label class="technical-defeat-toggle">
+              <input
+                :checked="protocolDraft.homeTechnicalDefeat"
+                :disabled="protocolSaving"
+                type="checkbox"
+                @change="toggleTechnicalDefeat('home', $event.target.checked)"
+              />
+              <span>Тех. пор.</span>
             </label>
-            <label class="protocol-referee-field">
-              <span class="protocol-referee-label">Помощник 1</span>
-              <select v-model="protocolDraft.assistantRefereeOneId" :disabled="protocolSaving">
-                <option value="">— не выбран —</option>
-                <option v-for="referee in availableRefereeOptions" :key="`assistant-one-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
-              </select>
+          </article>
+
+          <article class="protocol-score-center">
+            <div class="protocol-score-label">Счет</div>
+            <div class="protocol-score-inputs">
+              <input v-model.number="protocolDraft.homeScore" :disabled="protocolSaving || technicalOnly || isTechnicalDefeatDraft" min="0" type="number" class="score-square-input" />
+              <span class="protocol-score-separator">:</span>
+              <input v-model.number="protocolDraft.awayScore" :disabled="protocolSaving || technicalOnly || isTechnicalDefeatDraft" min="0" type="number" class="score-square-input" />
+            </div>
+          </article>
+
+          <article class="protocol-side-card protocol-side-card-right">
+            <h4 class="section-title">{{ match.awayTeam.name }}</h4>
+            <label class="technical-defeat-toggle">
+              <input
+                :checked="protocolDraft.awayTechnicalDefeat"
+                :disabled="protocolSaving"
+                type="checkbox"
+                @change="toggleTechnicalDefeat('away', $event.target.checked)"
+              />
+              <span>Тех. пор.</span>
             </label>
-            <label class="protocol-referee-field">
-              <span class="protocol-referee-label">Помощник 2</span>
-              <select v-model="protocolDraft.assistantRefereeTwoId" :disabled="protocolSaving">
-                <option value="">— не выбран —</option>
-                <option v-for="referee in availableRefereeOptions" :key="`assistant-two-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
-              </select>
-            </label>
-          </div>
-          <p class="muted-text protocol-referee-empty" v-if="!availableRefereeOptions.length">Для сезона этого матча пока не привязано ни одного судьи.</p>
+          </article>
+        </div>
 
-          <div class="protocol-layout-top">
-            <article class="protocol-side-card protocol-side-card-left">
-              <h4 class="section-title">{{ match.homeTeam.name }}</h4>
-              <label class="technical-defeat-toggle">
-                <input
-                  :checked="protocolDraft.homeTechnicalDefeat"
-                  :disabled="protocolSaving"
-                  type="checkbox"
-                  @change="toggleTechnicalDefeat('home', $event.target.checked)"
-                />
-                <span>Тех. пор.</span>
-              </label>
-            </article>
+        <p class="muted-text">{{ protocolScoreHint }}</p>
+        <label v-if="isTechnicalDefeatDraft" class="protocol-referee-field">
+          <span class="protocol-referee-label">Основание технического поражения</span>
+          <input v-model="protocolDraft.notes" type="text" required :disabled="protocolSaving" placeholder="Например, команда не явилась на матч" />
+        </label>
 
-            <article class="protocol-score-center">
-              <div class="protocol-score-label">Счет</div>
-              <div class="protocol-score-inputs">
-                <input v-model.number="protocolDraft.homeScore" :disabled="protocolSaving || isTechnicalDefeatDraft" min="0" type="number" class="score-square-input" />
-                <span class="protocol-score-separator">:</span>
-                <input v-model.number="protocolDraft.awayScore" :disabled="protocolSaving || isTechnicalDefeatDraft" min="0" type="number" class="score-square-input" />
-              </div>
-            </article>
-
-            <article class="protocol-side-card protocol-side-card-right">
-              <h4 class="section-title">{{ match.awayTeam.name }}</h4>
-              <label class="technical-defeat-toggle">
-                <input
-                  :checked="protocolDraft.awayTechnicalDefeat"
-                  :disabled="protocolSaving"
-                  type="checkbox"
-                  @change="toggleTechnicalDefeat('away', $event.target.checked)"
-                />
-                <span>Тех. пор.</span>
-              </label>
-            </article>
-          </div>
-
-          <p class="muted-text">{{ protocolScoreHint }}</p>
-
-          <div class="protocol-editor-actions protocol-editor-actions-bottom">
-            <button class="btn-ghost" type="button" @click="resetProtocolDraft" :disabled="protocolSaving">Сбросить</button>
-            <button class="btn-primary" type="button" @click="saveProtocol(false)" :disabled="protocolSaving">{{ protocolSaving ? 'Сохранение...' : 'Сохранить' }}</button>
-            <button class="btn-primary" type="button" @click="saveProtocol(true)" :disabled="protocolSaving">Подтвердить протокол</button>
-          </div>
-        </template>
+        <div class="protocol-editor-actions protocol-editor-actions-bottom">
+          <button class="btn-ghost" type="button" @click="resetProtocolDraft" :disabled="protocolSaving">{{ correctingResult ? 'Отменить' : 'Сбросить' }}</button>
+          <button v-if="!correctingResult" class="btn-primary" type="button" @click="saveProtocol(false)" :disabled="protocolSaving || (technicalOnly && !isTechnicalDefeatDraft)">{{ protocolSaving ? 'Сохранение...' : 'Сохранить' }}</button>
+          <button class="btn-primary" type="button" @click="saveProtocol(true)" :disabled="protocolSaving || (technicalOnly && !isTechnicalDefeatDraft)">{{ correctingResult ? 'Сохранить исправление' : 'Подтвердить протокол' }}</button>
+        </div>
       </article>
 
       <article class="match-section protocol-editor-card" v-else-if="canReopenVerifiedProtocol">
         <div class="section-head match-section-head">
           <div>
             <h3 class="section-title">Протокол матча</h3>
-            <p class="muted-text">Протокол подтвержден и открыт только для просмотра. Чтобы снова менять счет, составы и статистику, сначала переведите его обратно в редактирование.</p>
+            <p class="muted-text">Протокол подтверждён. При повторном открытии результат временно исключается из статистики.</p>
+            <p v-if="canCorrectResult" class="muted-text">Счёт и статистику можно исправить без снятия подтверждения. Посев сформированной сетки должен сохраниться.</p>
           </div>
           <span class="muted-text">SUPER_ADMIN</span>
         </div>
@@ -319,8 +330,9 @@
         <p class="muted-text" v-else-if="protocolNotice">{{ protocolNotice }}</p>
 
         <div class="protocol-editor-actions protocol-editor-actions-bottom">
-          <button class="btn-primary" type="button" @click="reopenVerifiedProtocol" :disabled="protocolSaving">
-            {{ protocolSaving ? 'Сохранение...' : 'Изменить протокол' }}
+          <button v-if="canCorrectResult" class="btn-primary" type="button" @click="correctingResult = true" :disabled="protocolSaving">Исправить результат</button>
+          <button class="btn-ghost" type="button" @click="reopenVerifiedProtocol" :disabled="protocolSaving">
+            {{ protocolSaving ? 'Сохранение...' : 'Открыть повторно' }}
           </button>
         </div>
       </article>
@@ -401,6 +413,13 @@
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { useMatchPage } from '../composables/useMatchPage.js'
 
+const scoringFields = [
+  { key: 'goals', label: 'Голы без пенальти', short: 'Г' },
+  { key: 'penaltyGoals', label: 'Забитые пенальти', short: 'П+' },
+  { key: 'missedPenalties', label: 'Незабитые пенальти', short: 'П−' },
+  { key: 'ownGoals', label: 'Автоголы', short: 'АГ' },
+]
+
 const props = defineProps({
   timeZone: String,
 })
@@ -434,7 +453,10 @@ const {
   isVerifiedProtocol,
   canDownloadProtocol,
   canReopenVerifiedProtocol,
+  correctingResult,
+  canCorrectResult,
   showProtocolEditor,
+  technicalOnly,
   isTechnicalDefeatDraft,
   protocolScoreHint,
   protocolEditorRoleLabel,

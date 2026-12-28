@@ -78,7 +78,7 @@ function clearSearch() {
 .club-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
 .club-entry { min-height: 114px; background: white; gap: 18px; padding: 18px 20px; color: var(--ink); }
 .club-entry > span:not(.team-mark) { font: 600 1.25rem/1.25 var(--headline); overflow-wrap: anywhere; }
-.club-entry small { display: block; font: 400 .86rem/1.5 'Golos Preview', sans-serif; color: var(--muted); margin-top: 4px; }
+.club-entry small { display: block; font: 400 .86rem/1.5 'Golos Text', sans-serif; color: var(--muted); margin-top: 4px; }
 .club-entry svg { margin-left: auto; opacity: 0; }
 .club-entry:is(:hover,:focus-visible) { box-shadow: inset 0 -4px var(--gold); }
 .club-entry:is(:hover,:focus-visible) svg { opacity: 1; }

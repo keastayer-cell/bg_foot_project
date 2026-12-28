@@ -112,7 +112,7 @@
 
         <div v-else class="review-player-list">
           <article v-for="player in modalDetails.players" :key="player.id" class="review-player-row">
-            <strong>{{ player.fullName }}</strong>
+            <strong>{{ player.fullName }} <small class="muted-text">{{ player.admitted ? 'Уже допущен' : 'Нужен допуск' }}</small></strong>
             <span class="muted-text">{{ player.residence || 'не указана' }}</span>
             <span class="muted-text">{{ formatBirthYear(player.birthDate) }}</span>
           </article>
@@ -194,7 +194,7 @@ function canModerate(item) {
 
 onMounted(async () => {
   await loadSeasons()
-  await loadQueue()
+  if (!selectedSeasonId.value) await loadQueue()
 })
 
 watch(selectedSeasonId, async () => {
@@ -212,17 +212,22 @@ async function loadSeasons() {
   }
 }
 
+let queueRequest = 0
 async function loadQueue() {
+  const request = ++queueRequest
   loading.value = true
   pageError.value = ''
 
   try {
     const payload = await seasonApplicationsApi.getQueue(selectedSeasonId.value)
+    if (request !== queueRequest) return
     queueItems.value = Array.isArray(payload?.items) ? payload.items : []
   } catch (error) {
+    if (request !== queueRequest) return
+    queueItems.value = []
     pageError.value = error.message || 'Не удалось загрузить сезонные заявки.'
   } finally {
-    loading.value = false
+    if (request === queueRequest) loading.value = false
   }
 }
 
@@ -241,7 +246,7 @@ async function processDecision(applicationId, action) {
   if (action === 'approve') {
     const accepted = await confirmAction({
       title: 'Согласовать заявку?',
-      message: `Команда «${item.teamName}» будет допущена к сезону с текущим составом из ${item.playersCount} игроков.`,
+      message: `Новые игроки команды «${item.teamName}» получат допуск к сезону. Ранее выданные допуски сохранятся.`,
       confirmLabel: 'Согласовать',
       tone: 'warning',
     })

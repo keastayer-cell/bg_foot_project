@@ -112,7 +112,7 @@ export function useAdminSeasonRules({
       return TIE_BREAKER_RULE_OPTIONS.find((option) => option.value === rule)?.label || rule
     })
     if (!labels.length) {
-      return 'только очки, затем алфавит'
+      return 'добавьте хотя бы один дополнительный критерий'
     }
     return `очки, затем ${labels.join(' -> ')}, затем алфавит`
   }
@@ -124,6 +124,9 @@ export function useAdminSeasonRules({
       ? Number(form.playoffTeamCount)
       : 0
 
+    if (!rankingRules.some(rule => TIE_BREAKER_RULE_OPTIONS.some(option => option.value === rule))) {
+      return 'Добавьте хотя бы один дополнительный критерий таблицы.'
+    }
     if (rankingRules.length !== new Set(rankingRules).size) {
       return 'Правила таблицы не должны повторяться.'
     }

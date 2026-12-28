@@ -1,22 +1,5 @@
-@font-face {
-  font-family: 'Oswald Preview';
-  src: url('./assets/Oswald.ttf') format('truetype');
-  font-weight: 200 700;
-  font-display: swap;
-}
-
 .variant-4 {
-  --ink: #15171e;
-  --night: #20232d;
-  --gold: #ffce26;
-  --bg: #eef0f4;
-  --accent-bg: #fff5d5;
   overflow-x: clip;
-  --text: var(--ink);
-  --muted: #565e6e;
-  --brand: #263d75;
-  --line: #e2e5ea;
-  --headline: 'Oswald Preview', 'Golos Preview', sans-serif;
   display: flex;
   flex-direction: column;
 }

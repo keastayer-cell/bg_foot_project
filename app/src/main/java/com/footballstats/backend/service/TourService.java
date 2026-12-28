@@ -33,6 +33,7 @@ public class TourService {
     private final TourMatchRepository tourMatchRepository;
     private final SeasonRepository seasonRepository;
     private final TeamRepository teamRepository;
+    private final MatchScheduleGuard scheduleGuard;
     private final SeasonTeamRepository seasonTeamRepository;
     private final MatchProtocolRepository matchProtocolRepository;
     private final SeasonStandingsService seasonStandingsService;
@@ -45,6 +46,7 @@ public class TourService {
         TourMatchRepository tourMatchRepository,
         SeasonRepository seasonRepository,
         TeamRepository teamRepository,
+        MatchScheduleGuard scheduleGuard,
         SeasonTeamRepository seasonTeamRepository,
         MatchProtocolRepository matchProtocolRepository,
         SeasonStandingsService seasonStandingsService,
@@ -56,6 +58,7 @@ public class TourService {
         this.tourMatchRepository = tourMatchRepository;
         this.seasonRepository = seasonRepository;
         this.teamRepository = teamRepository;
+        this.scheduleGuard = scheduleGuard;
         this.seasonTeamRepository = seasonTeamRepository;
         this.matchProtocolRepository = matchProtocolRepository;
         this.seasonStandingsService = seasonStandingsService;
@@ -101,6 +104,7 @@ public class TourService {
     @com.footballstats.backend.audit.AuditedAction(entity="TOUR",idParam="tourId",action="TOUR_PUBLISHED",actorParam="actorUserId")
     public Tour publishTour(Long tourId, Long actorUserId) {
         Tour tour = getExistingTour(tourId);
+        tour.getSeason().requireEditable();
         if (tour.isPublished()) {
             return getExistingDetailedTour(tourId);
         }
@@ -141,6 +145,7 @@ public class TourService {
     @Transactional
     public TourMatch createMatch(Long tourId, Long homeTeamId, Long awayTeamId, OffsetDateTime kickoffAt, Long actorUserId) {
         Tour tour = getExistingTour(tourId);
+        tour.getSeason().requireEditable();
         if (homeTeamId == null || awayTeamId == null) {
             throw new IllegalArgumentException("Нужно выбрать обе команды.");
         }
@@ -162,6 +167,7 @@ public class TourService {
         Team homeTeam = getExistingTeam(homeTeamId);
         Team awayTeam = getExistingTeam(awayTeamId);
 
+        scheduleGuard.check(homeTeamId, awayTeamId, kickoffAt, null);
         validateHeadToHeadLimit(tour, homeTeam, awayTeam);
 
         TourMatch match = new TourMatch();
@@ -191,6 +197,7 @@ public class TourService {
     @com.footballstats.backend.audit.AuditedAction(entity="MATCH",idParam="matchId",action="DELETED",actorParam="actorUserId")
     public void deleteMatch(Long tourId, Long matchId, Long actorUserId) {
         Tour tour = getExistingTour(tourId);
+        tour.getSeason().requireEditable();
         TourMatch match = tourMatchRepository.findByIdAndTour_Id(matchId, tourId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Матч тура не найден."));
         Long seasonId = tour.getSeason().getId();
@@ -234,19 +241,31 @@ public class TourService {
         TourMatch match = tourMatchRepository.findDetailedById(matchId)
             .filter(item -> item.getTour().getId().equals(tourId))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Матч тура не найден."));
+        match.getTour().getSeason().requireEditable();
         if (match.getProtocol() != null && match.getProtocol().getStatus() == MatchProtocolStatus.VERIFIED) {
             throw new IllegalArgumentException("Расписание подтверждённого матча менять нельзя. Сначала откройте протокол.");
         }
         OffsetDateTime previousKickoff = match.getKickoffAt();
         MatchScheduleStatus previousStatus = match.getScheduleStatus();
         Long previousVenueId = match.getVenue() == null ? null : match.getVenue().getId();
-        boolean kickoffChanged = !previousKickoff.equals(kickoffAt);
-        if (kickoffChanged && status == MatchScheduleStatus.SCHEDULED) {
+        boolean kickoffChanged = !previousKickoff.isEqual(kickoffAt);
+        if (kickoffChanged && status == MatchScheduleStatus.CANCELLED) {
+            throw new IllegalArgumentException("При отмене матча нельзя менять дату и время.");
+        }
+        if (status == MatchScheduleStatus.SCHEDULED && (kickoffChanged ||
+                (match.getOriginalKickoffAt() != null && !match.getOriginalKickoffAt().isEqual(kickoffAt)))) {
             throw new IllegalArgumentException("При изменении даты или времени выберите статус «Перенесён».");
         }
         String reason = rawReason == null ? "" : rawReason.trim();
         if ((status == MatchScheduleStatus.RESCHEDULED || status == MatchScheduleStatus.CANCELLED) && reason.length() < 5) {
             throw new IllegalArgumentException("Для переноса или отмены укажите причину.");
+        }
+        boolean restoring = previousStatus == MatchScheduleStatus.CANCELLED && status != MatchScheduleStatus.CANCELLED;
+        if (kickoffChanged || restoring) {
+            scheduleGuard.check(match.getHomeTeam().getId(), match.getAwayTeam().getId(), kickoffAt, matchId);
+            if (restoring) {
+                validateHeadToHeadLimit(match.getTour(), match.getHomeTeam(), match.getAwayTeam());
+            }
         }
         if (status == MatchScheduleStatus.RESCHEDULED && match.getOriginalKickoffAt() == null) {
             match.setOriginalKickoffAt(previousKickoff);
@@ -256,6 +275,8 @@ public class TourService {
             .orElseThrow(() -> new IllegalArgumentException("Площадка не найдена."));
         match.setKickoffAt(kickoffAt);
         match.setVenue(venue);
+        if (status == MatchScheduleStatus.CANCELLED && previousStatus != status) playoffs.unlink(match);
+        if (restoring) playoffs.link(match);
         match.setScheduleStatus(status);
         match.setScheduleChangeReason(reason.isBlank() ? null : reason);
         match.setUpdatedByUserId(actorUserId);

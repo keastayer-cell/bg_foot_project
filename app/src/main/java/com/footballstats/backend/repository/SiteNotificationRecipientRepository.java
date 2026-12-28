@@ -39,6 +39,7 @@ public interface SiteNotificationRecipientRepository extends JpaRepository<SiteN
     long countUnreadForUser(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
 
     @EntityGraph(attributePaths = "notification")
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<SiteNotificationRecipient> findByIdAndUser_Id(Long id, Long userId);
 
     long countByNotification_Id(Long notificationId);
@@ -51,6 +52,7 @@ public interface SiteNotificationRecipientRepository extends JpaRepository<SiteN
         SET recipient.readAt = :now
         WHERE recipient.user.id = :userId
           AND recipient.readAt IS NULL
+          AND recipient.notification.id IN (SELECT n.id FROM SiteNotification n WHERE n.expiresAt IS NULL OR n.expiresAt > :now)
         """)
     int markAllRead(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
 }

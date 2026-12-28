@@ -65,6 +65,15 @@ describe('useAdminSeasonRules', () => {
     })
   })
 
+  it('requires a tie-breaker after removing the last criterion', () => {
+    const { rules, form } = createRules({ rankingRules: ['WINS'] })
+    rules.removeRankingRule(0)
+    expect(rules.validateForm()).toContain('хотя бы один')
+    expect(rules.rankingRulesSummary()).not.toContain('только очки')
+    form.rankingRules = ['HEAD_TO_HEAD']
+    expect(rules.validateForm()).toBeFalsy()
+  })
+
   it('rejects duplicate rules and reversed transfer dates', () => {
     const duplicate = createRules({
       rankingRules: ['WINS', 'WINS'],

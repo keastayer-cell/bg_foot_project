@@ -40,6 +40,14 @@ describe('normalizeUserAccess', () => {
     expect(result.teamScopes).toHaveLength(1)
   })
 
+  it('does not choose a team when assignments overlap', () => {
+    const result = normalizeUserAccess({ roles: ['TEAM_REP'] }, {
+      teamScopes: [{ teamId: 1, teamName: 'Заря' }, { teamId: 2, teamName: 'Волга' }],
+    })
+    expect(result.teamId).toBeNull()
+    expect(result.teamScope).toBeNull()
+  })
+
   it('ignores malformed team scopes', () => {
     const result = normalizeUserAccess(
       { id: 17, roles: ['TEAM_REP'] },

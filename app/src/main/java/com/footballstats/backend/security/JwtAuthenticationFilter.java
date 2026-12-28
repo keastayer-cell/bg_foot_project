@@ -73,6 +73,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     writeUnauthorized(response, "Сессия устарела. Войдите снова.");
                     return;
                 }
+                email = user.getEmail();
+                name = user.getName();
                 mustChangePassword = user.isMustChangePassword();
                 roleCodes = accessControlService.getRoleCodes(userId);
             } else {

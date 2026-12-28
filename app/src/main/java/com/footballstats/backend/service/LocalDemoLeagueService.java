@@ -224,6 +224,7 @@ public class LocalDemoLeagueService {
             LocalDate.now().minusDays(3),
             LocalDate.now().plusDays(30),
             false,
+            null,
             List.of("POINTS", "GOAL_DIFFERENCE", "GOALS_FOR", "WINS", "ALPHABETICAL"),
             referees.stream().map(Referee::getId).toList(),
             4,
@@ -359,7 +360,8 @@ public class LocalDemoLeagueService {
 
         season.setTransferWindowStartDate(LocalDate.now().minusDays(3));
         season.setTransferWindowEndDate(LocalDate.now().plusDays(30));
-        season.setStatus(SeasonStatus.ACTIVE);
+        season.requireEditable();
+        if (season.getStatus() != SeasonStatus.ACTIVE) throw new IllegalArgumentException("Сначала активируйте демо-сезон.");
         season.setUpdatedByUserId(actorUserId);
         season.setUpdatedAt(OffsetDateTime.now());
         seasonRepository.save(season);
@@ -469,7 +471,7 @@ public class LocalDemoLeagueService {
         season.setUpdatedByUserId(actorUserId);
         season.setUpdatedAt(OffsetDateTime.now());
         seasonRepository.save(season);
-        playoffService.syncSeasonPlayoffConfig(season.getId(), true, 8, true, actorUserId);
+        playoffService.syncSeasonPlayoffConfig(season.getId(), true, 8, true, null, actorUserId);
 
         List<TourMatch> regularMatches = tourMatchRepository.findAllActiveDetailedBySeasonId(season.getId()).stream()
             .filter(match -> SeasonStructureService.REGULAR_STAGE.equalsIgnoreCase(match.getTour().getStageType()))

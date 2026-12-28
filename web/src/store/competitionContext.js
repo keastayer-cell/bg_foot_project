@@ -30,6 +30,13 @@ function persist() {
 
 watch([seasonId, competitionId], persist)
 
+export function publicSeasons(payload) {
+  if (!Array.isArray(payload)) return []
+  return payload
+    .filter(item => item?.active !== false && ['ACTIVE', 'CLOSED'].includes(item?.status))
+    .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE'))
+}
+
 export function chooseAvailableContext(seasons, competitions = [], requested = {}) {
   const seasonList = Array.isArray(seasons) ? seasons : []
   const requestedSeasonId = normalizeId(requested.seasonId || seasonId.value)
@@ -81,6 +88,8 @@ export function useCompetitionContext(route = null, router = null) {
 }
 
 export function cleanCompetitionUrl(to) {
+  // The transfer cabinet reads its own season directly from the notification URL.
+  if (to.name === 'team-rep-transfers') return
   const season = normalizeId(to.query.season)
   const competition = normalizeId(to.query.competition)
   if (season) {

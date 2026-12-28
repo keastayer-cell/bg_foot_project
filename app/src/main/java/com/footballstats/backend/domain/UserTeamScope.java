@@ -117,6 +117,12 @@ public class UserTeamScope {
         this.canEditApplication = canEditApplication;
     }
 
+    public boolean isEffectiveAt(OffsetDateTime now) {
+        return active && team != null && team.isActive()
+            && (validFrom == null || !now.isBefore(validFrom))
+            && (validTo == null || now.isBefore(validTo));
+    }
+
     public boolean isActive() {
         return active;
     }

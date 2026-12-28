@@ -7,7 +7,7 @@ function maskSensitive(value) {
 
   const masked = {}
   for (const [key, fieldValue] of Object.entries(value)) {
-    const isSecretField = /password|token|secret|authorization/i.test(key)
+    const isSecretField = /password|token|secret|authorization|cookie|api[-_]?key|resetLink|resetPath/i.test(key)
     masked[key] = isSecretField ? '***' : maskSensitive(fieldValue)
   }
   return masked
@@ -20,7 +20,7 @@ function parseBody(body) {
   try {
     return maskSensitive(JSON.parse(body))
   } catch {
-    return body
+    return '[non-JSON body]'
   }
 }
 
@@ -50,12 +50,13 @@ export function installApiDebugLogger({ apiBaseUrl, enabled }) {
     const method = (init.method || 'GET').toUpperCase()
     const startedAt = performance.now()
     const requestBody = parseBody(init.body)
-    const requestHeaders = init.headers || {}
+    const requestHeaders = maskSensitive(Object.fromEntries(new Headers(init.headers || input?.headers)))
+    const safeUrl = requestUrl.split(/[?#]/)[0]
 
-    console.groupCollapsed(`[API] ${method} ${requestUrl}`)
+    console.groupCollapsed(`[API] ${method} ${safeUrl}`)
     console.log('Запрос:', {
       method,
-      url: requestUrl,
+      url: safeUrl,
       headers: requestHeaders,
       body: requestBody,
     })
@@ -72,7 +73,7 @@ export function installApiDebugLogger({ apiBaseUrl, enabled }) {
         responseBody = maskSensitive(await clonedResponse.json().catch(() => null))
       } else {
         const textBody = await clonedResponse.text().catch(() => '')
-        responseBody = textBody ? textBody.slice(0, 300) : null
+        responseBody = textBody ? '[non-JSON response]' : null
       }
 
       console.log('Ответ:', {

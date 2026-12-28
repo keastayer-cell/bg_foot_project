@@ -119,7 +119,7 @@ import { useAuth } from '../store/auth'
 const PAGE_SIZE = 10
 const NOTIFICATION_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 const PUBLIC_READ_STORAGE_KEY = 'football_stats_public_notifications_read_v1'
-const { authorizedApiRequest, optionalAuthApiRequest, isAuthenticated } = useAuth()
+const { authorizedApiRequest, optionalAuthApiRequest, isAuthenticated, user } = useAuth()
 const notificationsApi = createNotificationsApi(authorizedApiRequest)
 const publicNotificationsApi = createNotificationsApi(optionalAuthApiRequest)
 const router = useRouter()
@@ -155,7 +155,12 @@ const counterLabel = computed(() => {
   return publicCount.value ? `Новых: ${publicCount.value}` : 'Нет новых'
 })
 
-watch(isAuthenticated, () => {
+let session = 0
+watch([isAuthenticated, () => user.value?.id], () => {
+  session++
+  badgeRequest = null
+  loading.value = false
+  error.value = ''
   stopPolling()
   open.value = false
   items.value = []
@@ -207,8 +212,10 @@ async function toggle() {
 
 async function loadUnreadCount() {
   if (!isAuthenticated.value) return
+  const owner = session
   try {
     const payload = await notificationsApi.unreadCount()
+    if (owner !== session) return
     unreadCount.value = Number(payload?.unreadCount || 0)
   } catch {
     // Фоновая проверка не должна мешать работе сайта.
@@ -216,8 +223,10 @@ async function loadUnreadCount() {
 }
 
 async function loadPublicCount() {
+  const owner = session
   try {
     const payload = await publicNotificationsApi.publicList(0, PAGE_SIZE)
+    if (owner !== session) return
     publicFirstPageCache = payload
     const publicItems = Array.isArray(payload?.items) ? payload.items : []
     publicCount.value = publicItems.filter((item) => !publicReadAt(item)).length
@@ -228,8 +237,10 @@ async function loadPublicCount() {
 
 function refreshBadgeCount() {
   if (badgeRequest) return badgeRequest
+  const owner = session
   badgeRequest = (isAuthenticated.value ? loadUnreadCount() : loadPublicCount())
     .finally(() => {
+      if (owner !== session) return
       lastBadgeRefreshAt = Date.now()
       badgeRequest = null
     })
@@ -249,19 +260,21 @@ async function loadNotifications(force = false) {
   }
   loading.value = true
   error.value = ''
+  const owner = session
   try {
     const payload = isAuthenticated.value
       ? await notificationsApi.list(pageNumber.value, PAGE_SIZE)
       : await publicNotificationsApi.publicList(pageNumber.value, PAGE_SIZE)
+    if (owner !== session) return
     if (!isAuthenticated.value && pageNumber.value === 0) {
       publicFirstPageCache = payload
       lastBadgeRefreshAt = Date.now()
     }
     applyNotificationsPayload(payload)
   } catch (requestError) {
-    error.value = requestError.message || 'Не удалось загрузить уведомления.'
+    if (owner === session) error.value = requestError.message || 'Не удалось загрузить уведомления.'
   } finally {
-    loading.value = false
+    if (owner === session) loading.value = false
   }
 }
 
@@ -307,28 +320,31 @@ async function openNotification(item) {
     return
   }
 
-  let openedItem = item
-  if (!item.readAt) {
-    try {
-      openedItem = await notificationsApi.markRead(item.id)
-      replaceItem(openedItem)
-      unreadCount.value = Math.max(0, unreadCount.value - 1)
-    } catch (requestError) {
-      error.value = requestError.message || 'Не удалось отметить уведомление прочитанным.'
-    }
-  }
-  selectedItem.value = openedItem
+  if (!item.readAt) await updateReceipt(item, false)
 }
 
-async function acknowledge(item) {
+function acknowledge(item) {
+  return updateReceipt(item, true)
+}
+
+async function updateReceipt(item, confirm) {
+  const owner = session
   try {
-    const wasUnread = !item.readAt
-    const updated = await notificationsApi.acknowledge(item.id)
-    replaceItem(updated)
-    selectedItem.value = updated
-    if (wasUnread) unreadCount.value = Math.max(0, unreadCount.value - 1)
+    const updated = confirm
+      ? await notificationsApi.acknowledge(item.id)
+      : await notificationsApi.markRead(item.id)
+    if (owner !== session) return
+    const current = items.value.find(entry => entry.id === item.id)
+    if (!current) return
+    if (!current.readAt && updated.readAt) unreadCount.value = Math.max(0, unreadCount.value - 1)
+    const merged = { ...current, ...updated, acknowledgedAt: updated.acknowledgedAt ?? current.acknowledgedAt }
+    replaceItem(merged)
+    if (selectedItem.value?.id === item.id) selectedItem.value = merged
   } catch (requestError) {
-    error.value = requestError.message || 'Не удалось подтвердить ознакомление.'
+    if (owner !== session) return
+    error.value = requestError.message || (confirm
+      ? 'Не удалось подтвердить ознакомление.'
+      : 'Не удалось отметить уведомление прочитанным.')
   }
 }
 
@@ -342,13 +358,15 @@ function notificationActionLabel(item) {
 }
 
 async function markAllRead() {
+  const owner = session
   try {
     await notificationsApi.markAllRead()
+    if (owner !== session) return
     const now = new Date().toISOString()
     items.value = items.value.map((item) => item.readAt ? item : { ...item, readAt: now })
     unreadCount.value = 0
   } catch (requestError) {
-    error.value = requestError.message || 'Не удалось отметить уведомления прочитанными.'
+    if (owner === session) error.value = requestError.message || 'Не удалось отметить уведомления прочитанными.'
   }
 }
 

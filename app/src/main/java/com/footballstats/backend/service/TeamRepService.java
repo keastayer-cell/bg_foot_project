@@ -289,9 +289,7 @@ public class TeamRepService {
     }
 
     private TeamScopeContext requireScope(Long userId) {
-        UserTeamScope scope = userTeamScopeRepository.findByUser_IdAndActiveTrue(userId).stream()
-            .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Для пользователя не назначена команда."));
+        UserTeamScope scope = userTeamScopeRepository.requireCurrentScope(userId);
         return new TeamScopeContext(scope, scope.getTeam().getId(), scope.getTeam().getName(), scope.getTeam(), false);
     }
 
@@ -440,7 +438,8 @@ public class TeamRepService {
         boolean isGoalkeeper,
         String photoDataUrl,
         boolean selectedForSeason,
-        boolean inCurrentRoster
+        boolean inCurrentRoster,
+        boolean admitted
     ) {}
 
     public record TeamRepAvailablePlayerData(

@@ -21,7 +21,7 @@ public class CompetitionStatsService {
         competitionService.getCompetition(competitionId);
         Map<Long, Mutable> stats = new LinkedHashMap<>();
         for (MatchEvent event : eventRepository.findAllDetailedByCompetitionId(competitionId)) {
-            if (event.getPlayer() == null || event.getMatch().getProtocol() == null || event.getMatch().getProtocol().getStatus() != MatchProtocolStatus.VERIFIED) continue;
+            if (!SeasonPlayerStatsService.isCountableEvent(event)) continue;
             Mutable row = stats.computeIfAbsent(event.getPlayer().getId(), ignored -> new Mutable(event.getPlayer().getId(), event.getPlayer().getFullName()));
             if (event.getTeam() != null) row.teams.add(event.getTeam().getShortName() == null || event.getTeam().getShortName().isBlank() ? event.getTeam().getName() : event.getTeam().getShortName());
             switch (event.getEventType()) {

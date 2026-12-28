@@ -82,6 +82,8 @@ export function useTeamRepDashboard() {
     },
   })
   let suspendSeasonSelectionWatch = false
+  let dashboardRequest = 0
+  let seasonRequest = 0
 
   const isSuperAdminEditor = computed(() => hasRole('SUPER_ADMIN'))
   const hasAssignedTeam = computed(() => Number(user.value?.teamId) > 0)
@@ -94,8 +96,10 @@ export function useTeamRepDashboard() {
     && hasAssignedTeam.value
     && Boolean(user.value?.teamScope?.canEditApplication)
   ))
+  const canManageApplication = computed(() => isSuperAdminEditor.value || canOpenTransfers.value)
   const canManagePlayers = computed(() => (
-    hasRole('TEAM_REP')
+    !isSuperAdminEditor.value
+    && hasRole('TEAM_REP')
     && hasAssignedTeam.value
     && Boolean(user.value?.teamScope?.canEditRoster)
   ))
@@ -139,13 +143,13 @@ export function useTeamRepDashboard() {
       applicationStatus: seasonView.value.applicationStatus ?? summary.applicationStatus,
       applicationSubmittedAt: seasonView.value.applicationSubmittedAt ?? summary.applicationSubmittedAt,
       applicationDecisionAt: seasonView.value.applicationDecisionAt ?? summary.applicationDecisionAt,
-      applicationDecisionComment: seasonView.value.applicationDecisionComment ?? summary.applicationDecisionComment,
+      applicationDecisionComment: seasonView.value.applicationDecisionComment,
       applicationSubmittable: Boolean(seasonView.value.applicationSubmittable),
     }
   })
 
   const canEditSelectedSeasonApplication = computed(() => {
-    if (!selectedSeasonSummary.value) {
+    if (!canManageApplication.value || !seasonView.value || seasonLoading.value || !selectedSeasonSummary.value) {
       return false
     }
     const status = String(selectedSeasonSummary.value.applicationStatus || 'DRAFT')
@@ -201,8 +205,9 @@ export function useTeamRepDashboard() {
       }
     }
 
+    const selected = new Set((seasonView.value.players || []).filter(p => p.selectedForSeason).map(p => String(p.id)))
     for (const player of seasonView.value.availablePlayers || []) {
-      combined.set(String(player.id), player)
+      if (!selected.has(String(player.id))) combined.set(String(player.id), player)
     }
 
     return Array.from(combined.values()).sort((left, right) =>
@@ -239,9 +244,6 @@ export function useTeamRepDashboard() {
       selectedAdminTeamId.value = String(route.query.teamId || '')
       return
     }
-    if (route.query.seasonId) {
-      selectedSeasonId.value = String(route.query.seasonId)
-    }
     await loadDashboard()
   })
 
@@ -249,6 +251,9 @@ export function useTeamRepDashboard() {
     if (suspendSeasonSelectionWatch) {
       return
     }
+    seasonRequest++
+    seasonView.value = null
+    seasonLoading.value = false
     syncDashboardQuery(selectedAdminTeamId.value, seasonId)
     if (!seasonId) {
       seasonView.value = null
@@ -258,8 +263,8 @@ export function useTeamRepDashboard() {
       return
     }
 
-    await loadSeasonView(seasonId)
-  })
+    if (canManageApplication.value) await loadSeasonView(seasonId)
+  }, { flush: 'sync' })
 
   watch(selectedAdminTeamId, async (teamId) => {
     if (!isSuperAdminEditor.value) {
@@ -341,6 +346,11 @@ export function useTeamRepDashboard() {
   }
 
   function clearDashboardState() {
+    dashboardRequest++
+    seasonRequest++
+    dashboardLoading.value = false
+    seasonLoading.value = false
+    closeSeasonModals()
     teamSeasons.value = []
     teamPlayers.value = []
     seasonView.value = null
@@ -352,6 +362,7 @@ export function useTeamRepDashboard() {
   }
 
   async function loadDashboard() {
+    const request = ++dashboardRequest
     dashboardLoading.value = true
     pageError.value = ''
 
@@ -363,11 +374,13 @@ export function useTeamRepDashboard() {
 
     try {
       const [seasonsPayload, playersPayload] = await teamRepApi.getDashboard(teamScopedPath)
+      if (request !== dashboardRequest) return
       teamSeasons.value = Array.isArray(seasonsPayload) ? seasonsPayload : []
       teamPlayers.value = Array.isArray(playersPayload) ? playersPayload : []
       if (canOpenTransfers.value) {
         await loadIncomingTransfersNotifications(0)
       }
+      if (request !== dashboardRequest) return
       const requestedSeasonId = String(route.query.seasonId || '')
       if (requestedSeasonId && teamSeasons.value.some((season) => String(season.id) === requestedSeasonId)) {
         selectedSeasonId.value = requestedSeasonId
@@ -380,24 +393,27 @@ export function useTeamRepDashboard() {
         }
       }
     } catch (error) {
-      pageError.value = error.message || 'Не удалось загрузить кабинет представителя.'
+      if (request === dashboardRequest) pageError.value = error.message || 'Не удалось загрузить кабинет представителя.'
     } finally {
-      dashboardLoading.value = false
+      if (request === dashboardRequest) dashboardLoading.value = false
     }
   }
 
   async function loadSeasonView(seasonId) {
+    if (!canManageApplication.value) return
+    const request = ++seasonRequest
     seasonLoading.value = true
     seasonError.value = ''
     seasonSuccess.value = ''
     selectedAvailablePlayerIds.value = []
 
     try {
-      seasonView.value = await teamRepApi.getSeasonPlayers(teamScopedPath, seasonId)
+      const data = await teamRepApi.getSeasonPlayers(teamScopedPath, seasonId)
+      if (request === seasonRequest) seasonView.value = data
     } catch (error) {
-      seasonError.value = error.message || 'Не удалось открыть заявку сезона.'
+      if (request === seasonRequest) seasonError.value = error.message || 'Не удалось открыть заявку сезона.'
     } finally {
-      seasonLoading.value = false
+      if (request === seasonRequest) seasonLoading.value = false
     }
   }
 
@@ -468,7 +484,7 @@ export function useTeamRepDashboard() {
         selectedAvailablePlayerIds.value.map((id) => Number(id)),
       )
       selectedAvailablePlayerIds.value = []
-      seasonSuccess.value = 'Выбранные игроки добавлены в заявку.'
+      seasonSuccess.value = 'Игроки добавлены в черновик. Отправьте заявку на проверку для получения допуска.'
       addPlayerModalOpen.value = false
       await loadDashboard()
     } catch (error) {
@@ -606,6 +622,7 @@ export function useTeamRepDashboard() {
     canOpenDashboard,
     canOpenTransfers,
     canManagePlayers,
+    canManageApplication,
     hasAssignedTeam,
     activeTeamName,
     profile,

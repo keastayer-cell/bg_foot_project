@@ -10,11 +10,16 @@ const EMPTY_SUMMARY = {
   points: 0,
 }
 
+function hasVerifiedScore(match) {
+  return match.status === 'VERIFIED' && Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore)
+}
+
 export function useSeasonMatrix({ season, teams, tours, standings }) {
   const regularSeasonMatches = computed(() => {
     return tours.value
-      .filter((tour) => String(tour.stageType || '').toUpperCase() !== 'PLAYOFF')
+      .filter((tour) => tour.published && tour.stageType === 'REGULAR')
       .flatMap((tour) => (Array.isArray(tour.matches) ? tour.matches : []))
+      .filter((match) => match.scheduleStatus !== 'CANCELLED')
       .sort((left, right) => {
         const leftTime = new Date(left.kickoffAt || 0).getTime()
         const rightTime = new Date(right.kickoffAt || 0).getTime()
@@ -55,7 +60,7 @@ export function useSeasonMatrix({ season, teams, tours, standings }) {
     }
 
     for (const match of regularSeasonMatches.value) {
-      if (!Number.isInteger(match.homeScore) || !Number.isInteger(match.awayScore)) continue
+      if (!hasVerifiedScore(match)) continue
 
       const home = ensure(match.homeTeamId)
       const away = ensure(match.awayTeamId)
@@ -136,7 +141,7 @@ export function useSeasonMatrix({ season, teams, tours, standings }) {
 
         const key = [String(team.id), String(opponent.id)].sort().join(':')
         const results = (matchMap.get(key) || []).map((match) => {
-          const hasScore = Number.isInteger(match.homeScore) && Number.isInteger(match.awayScore)
+          const hasScore = hasVerifiedScore(match)
           const label = hasScore
             ? String(match.homeTeamId) === String(team.id)
               ? `${match.homeScore}:${match.awayScore}`

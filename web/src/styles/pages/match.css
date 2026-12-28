@@ -521,9 +521,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.lineup-card.editing-stats { --stat-count: 6; }
+
 .lineup-stats-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+  grid-template-columns: minmax(0, 1fr) repeat(var(--stat-count, 3), 44px);
   gap: 5px;
   align-items: center;
   margin-bottom: 2px;
@@ -605,7 +607,7 @@
 }
 
 .lineup-item.lineup-item-with-stats {
-  grid-template-columns: minmax(0, 1fr) repeat(3, 44px);
+  grid-template-columns: minmax(0, 1fr) repeat(var(--stat-count, 3), 44px);
   gap: 5px;
   padding: 0;
   border: 0;

@@ -19,11 +19,20 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AuthRateLimitFilter extends OncePerRequestFilter {
 
     private final ObjectMapper objectMapper;
+    private final java.time.Clock clock;
+    private final java.util.concurrent.atomic.AtomicReference<Instant> nextCleanup =
+        new java.util.concurrent.atomic.AtomicReference<>(Instant.EPOCH);
     private final ConcurrentHashMap<String, CounterWindow> counters = new ConcurrentHashMap<>();
 
     private final ClientAddress clientAddress;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AuthRateLimitFilter(ObjectMapper objectMapper, ClientAddress clientAddress) {
+        this(objectMapper, clientAddress, java.time.Clock.systemUTC());
+    }
+
+    AuthRateLimitFilter(ObjectMapper objectMapper, ClientAddress clientAddress, java.time.Clock clock) {
+        this.clock = clock;
         this.clientAddress = clientAddress;
         this.objectMapper = objectMapper;
     }
@@ -44,7 +53,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
 
         String clientIp = clientAddress.resolve(request);
         String key = rule.keyPrefix() + ':' + clientIp;
-        Instant now = Instant.now();
+        Instant now = clock.instant();
+        cleanupExpired(now);
         CounterWindow window = counters.compute(key, (ignored, current) -> advanceWindow(current, now, rule.window(), rule.limit()));
 
         if (window.count() > rule.limit()) {
@@ -83,23 +93,23 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     }
 
     private CounterWindow advanceWindow(CounterWindow current, Instant now, Duration ttl, int limit) {
-        if (current == null || now.isAfter(current.startedAt().plus(ttl))) {
-            cleanupExpired(ttl, now);
-            return new CounterWindow(1, now);
+        if (current == null || !now.isBefore(current.expiresAt())) {
+            return new CounterWindow(1, now.plus(ttl));
         }
-        return new CounterWindow(Math.min(current.count() + 1, limit + 1), current.startedAt());
+        return new CounterWindow(Math.min(current.count() + 1, limit + 1), current.expiresAt());
     }
 
-    private void cleanupExpired(Duration ttl, Instant now) {
-        if (counters.size() < 512) {
+    private void cleanupExpired(Instant now) {
+        Instant due = nextCleanup.get();
+        if (counters.size() < 512 || now.isBefore(due) || !nextCleanup.compareAndSet(due, now.plusSeconds(30))) {
             return;
         }
-        counters.entrySet().removeIf(entry -> now.isAfter(entry.getValue().startedAt().plus(ttl).plus(ttl)));
+        counters.entrySet().removeIf(entry -> !now.isBefore(entry.getValue().expiresAt()));
     }
 
     private record RateLimitRule(String keyPrefix, int limit, Duration window) {
     }
 
-    private record CounterWindow(int count, Instant startedAt) {
+    private record CounterWindow(int count, Instant expiresAt) {
     }
 }

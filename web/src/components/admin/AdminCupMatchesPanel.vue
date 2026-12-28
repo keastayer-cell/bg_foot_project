@@ -27,7 +27,14 @@
       <p v-if="!rounds.length" class="muted-text">В утверждённой сетке пока нет пар.</p>
     </div>
 
-    <div v-if="cup.drawStatus === 'CONFIRMED' && selectedTie" class="admin-grid">
+    <p v-if="cup.drawStatus === 'CONFIRMED' && selectedTie && automaticBronze(selectedTie)" class="admin-surface">
+      {{ selectedTie.winnerTeam ? 'Третье место — ' + participantName(selectedTie.winnerTeam) : 'Бронзу получит проигравший полуфинала.' }}
+      Отдельный матч не проводится.
+    </p>
+    <p v-else-if="cup.drawStatus === 'CONFIRMED' && selectedTie?.status === 'BYE'" class="admin-surface">
+      {{ participantName(selectedTie.winnerTeam) }} проходит дальше без игры.
+    </p>
+    <div v-else-if="cup.drawStatus === 'CONFIRMED' && selectedTie" class="admin-grid">
       <form class="admin-form admin-surface" @submit.prevent="$emit('create')">
         <div>
           <span class="muted-text">{{ roundName(selectedTie) }}</span>
@@ -100,7 +107,7 @@
 <script setup>
 import AdminCupDrawPanel from './AdminCupDrawPanel.vue'
 
-defineProps({
+const props = defineProps({
   canCreate: { type: Boolean, default: false },
   canSaveWinner: { type: Boolean, default: false },
   cup: { type: Object, required: true },
@@ -128,7 +135,13 @@ function roundName(tie) {
   return String(tie?.title || '').split(' · ')[0] || 'Кубковый раунд'
 }
 
+function automaticBronze(tie) {
+  return tie.roundCode === 'THIRD_PLACE' && props.cup.teams.length === 3
+}
+
 function tieLabel(tie) {
+  if (automaticBronze(tie)) return 'Третье место без матча'
+  if (tie.status === 'BYE') return participantName(tie.winnerTeam) + ' · проход без игры'
   const pair = `Пара ${tie.slotOrder}: ${participantName(tie.homeTeam)} — ${participantName(tie.awayTeam)}`
   return tie.matches?.length ? `${pair} · матчи созданы` : pair
 }

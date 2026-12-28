@@ -64,6 +64,31 @@ class DisciplineNotificationServiceTest {
     }
 
     @Test
+    void earlierRoundPlayedLaterCannotTriggerThresholdNotification() {
+        Fixture fixture = fixture();
+        fixture.previousMatch.setKickoffAt(fixture.currentMatch.getKickoffAt().plusDays(1));
+        verifyNoThreshold(fixture);
+    }
+
+    @Test
+    void cancelledGameCannotTriggerThresholdNotification() {
+        Fixture fixture = fixture();
+        fixture.previousMatch.setScheduleStatus(com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED);
+        verifyNoThreshold(fixture);
+    }
+
+    private void verifyNoThreshold(Fixture fixture) {
+        when(standingsConfigRepository.findBySeason_Id(1L)).thenReturn(Optional.of(config(2, 1, 1)));
+        when(matchRepository.findAllActiveDetailedBySeasonId(1L)).thenReturn(List.of(fixture.previousMatch, fixture.currentMatch));
+        when(eventRepository.findAllDetailedBySeasonId(1L)).thenReturn(List.of(
+            event(fixture.previousMatch, fixture.player, fixture.team, MatchEventType.YELLOW_CARD),
+            event(fixture.currentMatch, fixture.player, fixture.team, MatchEventType.YELLOW_CARD)
+        ));
+        service.notifySuspensionsCausedBy(fixture.currentMatch, 99L);
+        org.mockito.Mockito.verifyNoInteractions(notificationService);
+    }
+
+    @Test
     void secondCautionInOneMatchSendsOnlyOneDismissalNotice() {
         Fixture fixture = fixture();
         when(standingsConfigRepository.findBySeason_Id(1L)).thenReturn(Optional.of(config(2, 1, 2)));
@@ -149,6 +174,7 @@ class DisciplineNotificationServiceTest {
         TourMatch match = new TourMatch();
         ReflectionTestUtils.setField(match, "id", id);
         match.setTour(tour);
+        match.setKickoffAt(java.time.OffsetDateTime.parse("2026-06-01T15:00:00Z").plusDays(id));
         match.setHomeTeam(home);
         match.setAwayTeam(away);
         MatchProtocol protocol = new MatchProtocol();

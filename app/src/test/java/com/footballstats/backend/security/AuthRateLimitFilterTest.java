@@ -56,6 +56,24 @@ class AuthRateLimitFilterTest {
     }
 
     @Test
+    void loginCleanupPreservesTenMinutePasswordResetLimit() throws Exception {
+        var clock = org.mockito.Mockito.mock(java.time.Clock.class);
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.EPOCH);
+        var filter = new AuthRateLimitFilter(new ObjectMapper(), new ClientAddress(""), clock);
+        for (int i = 0; i < 5; i++) execute(filter, "/api/auth/password-reset/request");
+        for (int i = 0; i < 511; i++) {
+            var request = new MockHttpServletRequest("POST", "/api/auth/login");
+            request.setRemoteAddr("192.0." + (i / 256) + "." + (i % 256));
+            filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        }
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.EPOCH.plusSeconds(180));
+        execute(filter, "/api/auth/login");
+        assertThat(execute(filter, "/api/auth/password-reset/request").getStatus()).isEqualTo(429);
+        org.mockito.Mockito.when(clock.instant()).thenReturn(java.time.Instant.EPOCH.plusSeconds(600));
+        assertThat(execute(filter, "/api/auth/password-reset/request").getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void separatesClientsOnlyBehindConfiguredProxy() throws Exception {
         var addresses = new ClientAddress("192.0.2.1");
         var filter = new AuthRateLimitFilter(new ObjectMapper(), addresses);

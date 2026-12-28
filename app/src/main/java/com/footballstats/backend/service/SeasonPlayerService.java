@@ -1,6 +1,10 @@
 package com.footballstats.backend.service;
 
 import com.footballstats.backend.domain.Player;
+import com.footballstats.backend.domain.FreeAgentEvent;
+import com.footballstats.backend.domain.SeasonTransferStatus;
+import com.footballstats.backend.repository.SeasonTransferRequestRepository;
+import com.footballstats.backend.repository.FreeAgentEventRepository;
 import com.footballstats.backend.domain.PlayerTeam;
 import com.footballstats.backend.domain.Season;
 import com.footballstats.backend.domain.SeasonApplicationPlayer;
@@ -32,6 +36,10 @@ import java.util.Set;
 @Service
 public class SeasonPlayerService {
 
+    private final SeasonTransferRequestRepository transfers;
+    private final SiteNotificationService notifications;
+    private final BusinessAuditService audit;
+    private final FreeAgentEventRepository freeAgents;
     private final SeasonPlayerRepository seasonPlayerRepository;
     private final SeasonRepository seasonRepository;
     private final TeamRepository teamRepository;
@@ -42,6 +50,10 @@ public class SeasonPlayerService {
     private final SeasonTeamRepository seasonTeamRepository;
 
     public SeasonPlayerService(
+        SeasonTransferRequestRepository transfers,
+        SiteNotificationService notifications,
+        BusinessAuditService audit,
+        FreeAgentEventRepository freeAgents,
         SeasonPlayerRepository seasonPlayerRepository,
         SeasonRepository seasonRepository,
         TeamRepository teamRepository,
@@ -51,6 +63,10 @@ public class SeasonPlayerService {
         SeasonApplicationPlayerRepository seasonApplicationPlayerRepository,
         SeasonTeamRepository seasonTeamRepository
     ) {
+        this.transfers = transfers;
+        this.notifications = notifications;
+        this.audit = audit;
+        this.freeAgents = freeAgents;
         this.seasonPlayerRepository = seasonPlayerRepository;
         this.seasonRepository = seasonRepository;
         this.teamRepository = teamRepository;
@@ -220,15 +236,75 @@ public class SeasonPlayerService {
         reassignPlayerToTeam(player, team, actorUserId, true);
     }
 
+    void validateApplicants(Long seasonId, Long teamId, Set<Long> ids) {
+        if (ids.isEmpty()) return;
+        var players = playerRepository.lockApplicants(ids);
+        if (players.size() != ids.size() || players.stream().anyMatch(p -> !p.isActive())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Игрок недоступен для заявки.");
+        }
+        if (seasonApplicationPlayerRepository.reservedByOtherTeam(seasonId, teamId, ids)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок уже на проверке в другой команде.");
+        }
+        for (Long id : ids) {
+            if (getBlockingActiveSeasonAssignment(id, teamId) != null ||
+                playerTeamRepository.findByPlayer_IdAndActiveTrue(id).stream()
+                    .anyMatch(m -> !m.getTeam().getId().equals(teamId))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Игрок принадлежит другой команде. Нужен трансфер или отзаявка.");
+            }
+        }
+    }
+
+    void admitApplicants(Long seasonId, Long teamId, Set<Long> ids, Long actor) {
+        validateApplicants(seasonId, teamId, ids);
+        for (Long id : ids) {
+            if (playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(id, teamId).isEmpty()) {
+                ensurePlayerAssignedToTeam(teamId, id, actor);
+            }
+            if (freeAgents.findFirstBySeasonIdAndPlayerIdOrderByIdDesc(seasonId, id)
+                    .map(FreeAgentEvent::isReleased).orElse(false)) {
+                freeAgents.save(new FreeAgentEvent(seasonId, id, teamId, false, actor));
+            }
+        }
+    }
+
     @Transactional
     public void removeSeasonPlayer(Long teamId, Long seasonId, Long playerId, Long actorUserId) {
         requireSeasonForMutation(teamId, seasonId);
+        playerRepository.lockApplicants(Set.of(playerId));
         SeasonPlayer seasonPlayer = seasonPlayerRepository.findBySeason_IdAndTeam_IdAndPlayer_IdAndActiveTrue(seasonId, teamId, playerId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден в заявке сезона."));
         seasonPlayer.setActive(false);
         seasonPlayer.setUpdatedByUserId(actorUserId);
         seasonPlayer.setUpdatedAt(OffsetDateTime.now());
-        seasonPlayerRepository.save(seasonPlayer);
+        seasonPlayerRepository.saveAndFlush(seasonPlayer);
+        freeAgents.save(new FreeAgentEvent(seasonId, playerId, teamId, true, actorUserId));
+        closePendingTransfer(seasonId, playerId, actorUserId);
+        if (seasonPlayerRepository.findAllActiveDetailedByPlayerId(playerId).stream()
+                .noneMatch(a -> a.getSeason().getStatus() == SeasonStatus.ACTIVE && a.getTeam().getId().equals(teamId))) {
+            playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(playerId, teamId)
+                .ifPresent(m -> closeMembership(m, LocalDate.now()));
+        }
+    }
+
+    private void closePendingTransfer(Long seasonId, Long playerId, Long actorUserId) {
+        transfers.findBySeason_IdAndPlayer_IdAndStatus(seasonId, playerId, SeasonTransferStatus.PENDING)
+            .ifPresent(request -> {
+                var before = audit.snapshot("TRANSFER", request.getId());
+                request.setStatus(SeasonTransferStatus.REVOKED);
+                request.setDecisionComment("Запрос закрыт автоматически при отзаявке игрока.");
+                request.setProcessedByUserId(actorUserId);
+                request.setProcessedAt(OffsetDateTime.now());
+                transfers.saveAndFlush(request);
+                audit.record("TRANSFER", request.getId(), "TRANSFER_REVOKED", actorUserId, null,
+                    before, audit.snapshot("TRANSFER", request.getId()));
+                notifications.notifyTransferDecision(request, actorUserId);
+            });
+    }
+
+    private void closeMembership(PlayerTeam membership, LocalDate today) {
+        membership.setActive(false);
+        membership.setValidTo(membership.getValidFrom().isBefore(today) ? today.minusDays(1) : membership.getValidFrom());
+        playerTeamRepository.save(membership);
     }
 
     @Transactional
@@ -291,7 +367,7 @@ public class SeasonPlayerService {
     private void syncApprovedApplication(Long seasonId, Long teamId, Player player, boolean joining,
                                          Long actorUserId, OffsetDateTime now) {
         var application = seasonApplicationRepository.findDetailedBySeasonIdAndTeamId(seasonId, teamId)
-            .filter(a -> a.getStatus() == SeasonApplicationStatus.APPROVED)
+            .filter(a -> a.getStatus() == SeasonApplicationStatus.APPROVED || a.isSupplemental())
             .orElse(null);
         if (application == null) return;
 
@@ -383,9 +459,7 @@ public class SeasonPlayerService {
             if (deactivateSeasonAssignments) {
                 deactivateActiveAssignmentsForPlayerInTeam(membership.getTeam().getId(), player.getId(), actorUserId);
             }
-            membership.setActive(false);
-            membership.setValidTo(membership.getValidFrom().isBefore(today) ? today.minusDays(1) : membership.getValidFrom());
-            playerTeamRepository.save(membership);
+            closeMembership(membership, today);
         });
 
         alreadyInTargetTeam = playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(player.getId(), team.getId()).isPresent();

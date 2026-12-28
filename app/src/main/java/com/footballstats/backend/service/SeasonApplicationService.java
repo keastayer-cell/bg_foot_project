@@ -169,15 +169,15 @@ public class SeasonApplicationService {
         long requestedSize = ids.stream().filter(id -> !existingIds.contains(id)).count();
         seasonPlayerService.validateFinalRosterSize(season, existingIds.size() + requestedSize);
 
-        for (Long playerId : ids) {
-            boolean alreadyInRoster = playerTeamRepository.findByPlayer_IdAndTeam_IdAndActiveTrue(playerId, context.teamId()).isPresent();
-            if (!alreadyInRoster) {
-                ensureTransferWindowForRosterReassignment(season, context.teamId(), playerId);
-                seasonPlayerService.ensurePlayerAssignedToTeam(context.teamId(), playerId, userId);
-            }
-            if (existingIds.contains(playerId)) {
-                continue;
-            }
+        Set<Long> additions = new LinkedHashSet<>(ids);
+        additions.removeAll(existingIds);
+        seasonPlayerService.validateApplicants(seasonId, context.teamId(), additions);
+        if (!additions.isEmpty() && application.getStatus() == SeasonApplicationStatus.APPROVED) {
+            application.setSupplemental(true);
+            application.setStatus(SeasonApplicationStatus.DRAFT);
+            application.setDecisionComment(null);
+        }
+        for (Long playerId : additions) {
             Player player = playerRepository.findById(playerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден."));
             SeasonApplicationPlayer row = new SeasonApplicationPlayer();
@@ -187,7 +187,6 @@ public class SeasonApplicationService {
             seasonApplicationPlayerRepository.save(row);
         }
         touch(application, userId);
-        syncApprovedSeasonRoster(application, userId);
         return getSeasonApplicationView(userId, seasonId, requestedTeamId, privilegedAccess);
     }
 
@@ -207,9 +206,17 @@ public class SeasonApplicationService {
             .filter(item -> item.getPlayer().getId().equals(playerId))
             .findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден в сезонной заявке."));
+        var active = seasonPlayerService.getActivePlayerIds(context.teamId(), seasonId);
+        if (active.contains(playerId)) {
+            seasonPlayerService.removeSeasonPlayer(context.teamId(), seasonId, playerId, userId);
+        }
         seasonApplicationPlayerRepository.delete(target);
+        if (application.isSupplemental() && rows.stream().filter(r -> r != target)
+                .allMatch(r -> active.contains(r.getPlayer().getId()))) {
+            application.setSupplemental(false);
+            application.setStatus(SeasonApplicationStatus.APPROVED);
+        }
         touch(application, userId);
-        syncApprovedSeasonRoster(application, userId);
         return getSeasonApplicationView(userId, seasonId, requestedTeamId, privilegedAccess);
     }
 
@@ -229,6 +236,11 @@ public class SeasonApplicationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Заявка пока не готова к отправке на проверку.");
         }
 
+        var additions = candidates(application, rows);
+        if (application.isSupplemental() && additions.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Нет новых игроков для дозаявки.");
+        }
+        seasonPlayerService.validateApplicants(seasonId, context.teamId(), additions);
         OffsetDateTime now = OffsetDateTime.now();
         AppUser representativeUser = appUserRepository.findById(userId).orElse(null);
         application.setStatus(SeasonApplicationStatus.SUBMITTED);
@@ -295,6 +307,7 @@ public class SeasonApplicationService {
             applicationPlayers.stream().map(item -> item.getPlayer().getId()).toList(),
             MediaAssetService.KIND_PLAYER_PHOTO
         );
+        var active = seasonPlayerService.getActivePlayerIds(application.getTeam().getId(), application.getSeason().getId());
         List<ReviewPlayerData> players = applicationPlayers.stream()
             .map(item -> new ReviewPlayerData(
                 item.getPlayer().getId(),
@@ -302,7 +315,8 @@ public class SeasonApplicationService {
                 item.getPlayer().getBirthDate(),
                 item.getPlayer().getResidence(),
                 item.getPlayer().isGoalkeeper(),
-                photos.get(item.getPlayer().getId())
+                photos.get(item.getPlayer().getId()),
+                active.contains(item.getPlayer().getId())
             ))
             .toList();
         return new ReviewDetailsData(
@@ -326,7 +340,26 @@ public class SeasonApplicationService {
         SeasonApplication application = requireSubmittedApplication(applicationId);
         List<SeasonApplicationPlayer> rows = seasonApplicationPlayerRepository.findAllDetailedByApplicationId(applicationId);
         List<Long> playerIds = rows.stream().map(item -> item.getPlayer().getId()).toList();
-        seasonPlayerService.replaceSeasonPlayers(application.getTeam().getId(), application.getSeason().getId(), playerIds, reviewerUserId);
+        var additions = candidates(application, rows);
+        if (rows.isEmpty() || (application.isSupplemental() && additions.isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Нет игроков для согласования.");
+        }
+        // A transfer may have added a player while this list was being reviewed.
+        var active = seasonPlayerService.getActivePlayerIds(application.getTeam().getId(), application.getSeason().getId());
+        Set<Long> finalRoster = new LinkedHashSet<>(playerIds);
+        finalRoster.addAll(active);
+        seasonPlayerService.validateFinalRosterSize(application.getSeason(), finalRoster.size());
+        seasonPlayerService.admitApplicants(application.getSeason().getId(), application.getTeam().getId(), additions, reviewerUserId);
+        for (Long id : active) {
+            if (playerIds.contains(id)) continue;
+            var row = new SeasonApplicationPlayer();
+            row.setApplication(application);
+            row.setPlayer(playerRepository.getReferenceById(id));
+            row.setCreatedByUserId(reviewerUserId);
+            seasonApplicationPlayerRepository.save(row);
+        }
+        application.setSupplemental(false);
+        seasonPlayerService.replaceSeasonPlayers(application.getTeam().getId(), application.getSeason().getId(), List.copyOf(finalRoster), reviewerUserId);
         setDecision(application, SeasonApplicationStatus.APPROVED, reviewerUserId, decisionComment);
         notifyRepresentative(application, SeasonApplicationStatus.APPROVED, decisionComment);
         return getReviewDetails(applicationId);
@@ -348,6 +381,15 @@ public class SeasonApplicationService {
         String normalizedComment = requireDecisionComment(decisionComment, "Для отклонения заявки нужно указать комментарий.");
         setDecision(application, SeasonApplicationStatus.REJECTED, reviewerUserId, normalizedComment);
         notifyRepresentative(application, SeasonApplicationStatus.REJECTED, normalizedComment);
+        if (application.isSupplemental()) {
+            var rows = seasonApplicationPlayerRepository.findAllDetailedByApplicationId(applicationId);
+            var rejected = candidates(application, rows);
+            seasonApplicationPlayerRepository.deleteAll(rows.stream()
+                .filter(r -> rejected.contains(r.getPlayer().getId())).toList());
+            application.setSupplemental(false);
+            application.setStatus(SeasonApplicationStatus.APPROVED);
+            application.setDecisionComment("Дозаявка отклонена. " + normalizedComment);
+        }
         return getReviewDetails(applicationId);
     }
 
@@ -433,14 +475,13 @@ public class SeasonApplicationService {
     }
 
     private List<TeamRepService.TeamRepSeasonPlayerData> buildDraftPlayers(TeamScopeContext context, Season season, SeasonApplication application) {
-        Set<Long> selectedIds = seasonApplicationPlayerRepository.findAllDetailedByApplicationId(application.getId()).stream()
-            .map(item -> item.getPlayer().getId())
+        List<SeasonApplicationPlayer> rows = application.getId() == null ? List.of()
+            : seasonApplicationPlayerRepository.findAllDetailedByApplicationId(application.getId());
+        Set<Long> selectedIds = rows.stream().map(item -> item.getPlayer().getId())
             .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-
-        if (selectedIds.isEmpty()) {
+        if (application.getId() == null) {
             selectedIds.addAll(seasonPlayerService.getActivePlayerIds(context.teamId(), season.getId()));
         }
-
         List<Player> rosterPlayers = playerTeamRepository.findCurrentRosterByTeamId(context.teamId()).stream()
             .map(PlayerTeam::getPlayer)
             .toList();
@@ -448,21 +489,25 @@ public class SeasonApplicationService {
         List<Player> seasonPlayers = seasonPlayerService.listActiveSeasonPlayers(context.teamId(), season.getId()).stream()
             .map(SeasonPlayer::getPlayer)
             .toList();
+        Set<Long> admitted = seasonPlayers.stream().map(Player::getId).collect(java.util.stream.Collectors.toSet());
+        var visiblePlayers = java.util.stream.Stream.concat(seasonPlayers.stream(), rows.stream().map(SeasonApplicationPlayer::getPlayer))
+            .distinct().toList();
         Map<Long, String> photos = loadPlayerPhotos(
-            java.util.stream.Stream.concat(rosterPlayers.stream(), seasonPlayers.stream()).distinct().toList()
+            java.util.stream.Stream.concat(rosterPlayers.stream(), visiblePlayers.stream()).distinct().toList()
         );
         Map<Long, TeamRepService.TeamRepSeasonPlayerData> playersById = new LinkedHashMap<>();
         for (Player player : rosterPlayers) {
             playersById.put(
                 player.getId(),
-                toDraftPlayerData(player, selectedIds.contains(player.getId()), true, photos.get(player.getId()))
+                toDraftPlayerData(player, selectedIds.contains(player.getId()), true, admitted.contains(player.getId()), photos.get(player.getId()))
             );
         }
-        for (Player player : seasonPlayers) {
+        for (Player player : visiblePlayers) {
             playersById.put(player.getId(), toDraftPlayerData(
                 player,
                 selectedIds.contains(player.getId()),
                 rosterIds.contains(player.getId()),
+                admitted.contains(player.getId()),
                 photos.get(player.getId())
             ));
         }
@@ -475,6 +520,7 @@ public class SeasonApplicationService {
         Player player,
         boolean selected,
         boolean inRoster,
+        boolean admitted,
         String photoDataUrl
     ) {
         return new TeamRepService.TeamRepSeasonPlayerData(
@@ -485,7 +531,8 @@ public class SeasonApplicationService {
             player.isGoalkeeper(),
             photoDataUrl,
             selected,
-            inRoster
+            inRoster,
+            admitted
         );
     }
 
@@ -550,27 +597,11 @@ public class SeasonApplicationService {
         }
     }
 
-    private void syncApprovedSeasonRoster(SeasonApplication application, Long actorUserId) {
-        if (application.getStatus() != SeasonApplicationStatus.APPROVED) {
-            return;
-        }
-
-        List<Long> playerIds = seasonApplicationPlayerRepository.findAllDetailedByApplicationId(application.getId()).stream()
-            .map(item -> item.getPlayer().getId())
-            .toList();
-        seasonPlayerService.replaceSeasonPlayers(application.getTeam().getId(), application.getSeason().getId(), playerIds, actorUserId);
-    }
-
-    private void ensureTransferWindowForRosterReassignment(Season season, Long teamId, Long playerId) {
-        boolean reassignmentNeeded = playerTeamRepository.findByPlayer_IdAndActiveTrue(playerId).stream()
-            .anyMatch(membership -> !membership.getTeam().getId().equals(teamId));
-        if (!reassignmentNeeded) {
-            return;
-        }
-        if (isTransferWindowOpen(season)) {
-            return;
-        }
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, buildTransferWindowClosedMessage(season));
+    private Set<Long> candidates(SeasonApplication application, List<SeasonApplicationPlayer> rows) {
+        Set<Long> ids = rows.stream().map(row -> row.getPlayer().getId())
+            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        ids.removeAll(seasonPlayerService.getActivePlayerIds(application.getTeam().getId(), application.getSeason().getId()));
+        return ids;
     }
 
     private boolean isEditableStatus(SeasonApplicationStatus status) {
@@ -601,30 +632,6 @@ public class SeasonApplicationService {
             && (season.getApplicationDeadline() == null || !LocalDate.now().isAfter(season.getApplicationDeadline()));
     }
 
-    private boolean isTransferWindowOpen(Season season) {
-        LocalDate today = LocalDate.now();
-        if (season.getStatus() != SeasonStatus.ACTIVE) {
-            return false;
-        }
-        if (season.getTransferWindowStartDate() != null && today.isBefore(season.getTransferWindowStartDate())) {
-            return false;
-        }
-        return season.getTransferWindowEndDate() == null || !today.isAfter(season.getTransferWindowEndDate());
-    }
-
-    private String buildTransferWindowClosedMessage(Season season) {
-        if (season.getStatus() != SeasonStatus.ACTIVE) {
-            return "Трансферы доступны только в активном сезоне.";
-        }
-        if (season.getTransferWindowStartDate() != null && LocalDate.now().isBefore(season.getTransferWindowStartDate())) {
-            return "Окно трансферов еще не открыто.";
-        }
-        if (season.getTransferWindowEndDate() != null) {
-            return "Окно трансферов закрыто с " + season.getTransferWindowEndDate() + ".";
-        }
-        return "Трансферы в этом сезоне закрыты.";
-    }
-
     private void touch(SeasonApplication application, Long actorUserId) {
         application.setUpdatedByUserId(actorUserId);
         application.setUpdatedAt(OffsetDateTime.now());
@@ -640,9 +647,7 @@ public class SeasonApplicationService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Команда не найдена."));
             return new TeamScopeContext(team.getId(), team.getName(), team);
         }
-        UserTeamScope scope = userTeamScopeRepository.findByUser_IdAndActiveTrue(userId).stream()
-            .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Для пользователя не назначена команда."));
+        UserTeamScope scope = userTeamScopeRepository.requireCurrentScope(userId);
         if (!scope.isCanEditApplication()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нет прав на редактирование заявки сезона.");
         }
@@ -688,6 +693,7 @@ public class SeasonApplicationService {
         java.time.LocalDate birthDate,
         String residence,
         boolean isGoalkeeper,
-        String photoDataUrl
+        String photoDataUrl,
+        boolean admitted
     ) {}
 }

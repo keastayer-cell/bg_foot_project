@@ -17,7 +17,7 @@
 .variant-4 .admin-workspace .admin-navigation-items { gap: 0; }
 .variant-4 .admin-workspace .admin-navigation-button {
   background: none; color: white; min-height: 42px; padding: 8px 16px;
-  font: 550 .92rem/1.25 'Golos Preview', sans-serif; border: 0; border-radius: 0;
+  font: 550 .92rem/1.25 'Golos Text', sans-serif; border: 0; border-radius: 0;
 }
 .variant-4 .admin-workspace .admin-navigation-button:is(:hover,:focus-visible) { background: #373c49; outline-color: var(--gold); outline-offset: -2px; }
 .variant-4 .admin-workspace .admin-navigation-button.is-active { color: var(--ink); background: var(--gold); font-weight: 700; }

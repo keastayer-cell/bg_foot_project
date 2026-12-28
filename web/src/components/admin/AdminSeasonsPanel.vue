@@ -22,7 +22,7 @@
           Сезон
           <select v-model="seasonEditSelectId" @change="onSeasonSelectChange">
             <option value="">— выберите сезон —</option>
-            <option v-for="item in seasonsList" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
+            <option v-for="item in seasonsList" :key="item.id" :value="String(item.id)">{{ item.name }}{{ item.status === 'CLOSED' ? ' · Архив' : '' }}</option>
           </select>
         </label>
         <div v-if="editingSeasonId" class="admin-season-export-wrap">
@@ -40,8 +40,9 @@
         </div>
       </section>
 
+      <p v-if="currentStatus === 'CLOSED'" class="admin-record-placeholder">Сезон закрыт. Протоколы доступны для скачивания. Повторное открытие невозможно.</p>
       <form
-        v-if="seasonSubMode === 'create' || editingSeasonId"
+        v-else-if="seasonSubMode === 'create' || editingSeasonId"
         class="admin-form admin-step-section admin-season-form"
         @submit.prevent="submitSeason"
       >
@@ -51,6 +52,7 @@
         </div>
         <AdminSeasonFields
           :form="seasonForm"
+          :current-status="currentStatus"
           :is-create="seasonSubMode === 'create'"
           :playoff-team-options="playoffTeamOptions"
         />
@@ -81,7 +83,7 @@
             <button class="btn-primary" type="submit">Сохранить изменения</button>
           </template>
         </div>
-        <div v-if="seasonSubMode === 'edit'" class="admin-danger-zone">
+        <div v-if="seasonSubMode === 'edit'" class="admin-danger-zone" v-show="currentStatus === 'DRAFT'">
           <div><strong>Удаление сезона</strong><p>Сезон будет деактивирован вместе с доступом к его настройкам.</p></div>
           <button class="btn-danger btn-sm" type="button" @click="deactivateSeason(editingSeasonId)">Удалить сезон</button>
         </div>
@@ -92,7 +94,7 @@
 </template>
 
 <script setup>
-import { toRefs } from 'vue'
+import { computed, toRefs } from 'vue'
 import AdminEntityModeSwitch from './AdminEntityModeSwitch.vue'
 import AdminSeasonFields from './AdminSeasonFields.vue'
 import AdminSeasonParticipants from './AdminSeasonParticipants.vue'
@@ -134,6 +136,10 @@ const {
   seasonTeamToAddId,
   toggleSeasonProtocolMenu,
 } = toRefs(props.panel)
+
+const currentStatus = computed(() => seasonSubMode.value === 'edit'
+  ? seasonsList.value.find(item => String(item.id) === String(editingSeasonId.value))?.status
+  : null)
 
 const modeOptions = [
   { value: 'create', label: 'Создать', description: 'Новый турнирный сезон' },

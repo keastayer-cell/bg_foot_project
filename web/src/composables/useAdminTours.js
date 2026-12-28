@@ -8,6 +8,7 @@ export function countHeadToHeadMeetings(matches, firstTeamId, secondTeamId) {
   if (firstId <= 0 || secondId <= 0) return 0
 
   return matches.filter((match) => {
+    if (match.scheduleStatus === 'CANCELLED') return false
     const homeId = Number(match.homeTeamId || 0)
     const awayId = Number(match.awayTeamId || 0)
     return (
@@ -296,13 +297,19 @@ export function useAdminTours({
       scheduleError.value = errorMessage.value
       return
     }
+    const match = matches.value.find(item => String(item.id) === String(matchId))
+    const unchanged = match?.kickoffAt && toLocalDateTimeInput(match.kickoffAt) === scheduleForm.kickoffAt
+    if (match?.kickoffAt && !unchanged && scheduleForm.status !== 'RESCHEDULED') {
+      scheduleError.value = 'Для изменения даты или времени выберите «Перенесён».'
+      return
+    }
     scheduleSaving.value = true
     try {
       await request(`/api/tours/${selectedId.value}/matches/${matchId}/schedule`, {
         method: 'PUT',
         body: JSON.stringify({
           status: scheduleForm.status,
-          kickoffAt: new Date(scheduleForm.kickoffAt).toISOString(),
+          kickoffAt: unchanged ? match.kickoffAt : new Date(scheduleForm.kickoffAt).toISOString(),
           venueId: scheduleForm.venueId ? Number(scheduleForm.venueId) : null,
           reason: scheduleForm.reason.trim() || null,
         }),
@@ -536,7 +543,7 @@ export function useAdminTours({
         .map((tour) => String(tour.id))
     )
     seasonMatches.value = (Array.isArray(payload) ? payload : [])
-      .filter((match) => regularTourIds.has(String(match.tourId)))
+      .filter((match) => regularTourIds.has(String(match.tourId)) && match.scheduleStatus !== 'CANCELLED')
   }
 
   async function loadTeams() {

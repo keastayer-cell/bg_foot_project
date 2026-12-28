@@ -79,7 +79,10 @@
   background: none; border: 0; border-radius: 0; border-bottom: 1px solid var(--line);
 }
 .variant-4 .match-preview :is(.lineup-item.lineup-item-with-stats,.lineup-stats-head) {
-  grid-template-columns: minmax(0, 1fr) repeat(3,var(--stat));
+  grid-template-columns: minmax(0, 1fr) repeat(var(--stat-count, 3),var(--stat));
+}
+.variant-4 .match-preview .lineup-card.editing-stats {
+  --stat-count: 6;
 }
 .variant-4 .match-preview :is(.lineup-stat-cell,.lineup-stat-heading,.lineup-player-main,.lineup-order) {
   background: none; border: 0; padding: 0; color: var(--muted);
@@ -124,7 +127,7 @@
 
 .variant-4 .scoreboard .club:focus-visible { outline-color: var(--gold); }
 .variant-4 .scoreboard .club:hover strong, .variant-4 .match-preview .player-name-single-line:hover { text-decoration: underline; text-underline-offset: 3px; }
-.scoreboard .board-score small { display: block; font: 550 .82rem 'Golos Preview', sans-serif; color: white; }
+.scoreboard .board-score small { display: block; font: 550 .82rem 'Golos Text', sans-serif; color: white; }
 .variant-4 .match-preview .protocol-editor-card :is(.protocol-side-card,.protocol-score-center,.protocol-referee-grid) {
   border-radius: 0; border: 0; background: var(--bg); color: var(--ink);
 }

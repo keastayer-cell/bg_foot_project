@@ -29,7 +29,7 @@ export function normalizeUserAccess(rawUser = {}, accessProfile = null) {
   const teamScopes = (Array.isArray(accessProfile?.teamScopes) ? accessProfile.teamScopes : [])
     .map(normalizeTeamScope)
     .filter(Boolean)
-  const primaryTeamScope = teamScopes[0] || null
+  const primaryTeamScope = teamScopes.length === 1 ? teamScopes[0] : null
 
   return {
     ...rawUser,
@@ -312,8 +312,8 @@ async function loadAccount() {
   return applyAccountResponse(await accountApi.get())
 }
 
-async function updateProfile({ email, name }) {
-  return applyAccountResponse(await accountApi.update({ email, name }))
+async function updateProfile({ email, name, currentPassword }) {
+  return applyAccountResponse(await accountApi.update({ email, name, currentPassword }))
 }
 
 async function changePassword({ currentPassword, newPassword }) {

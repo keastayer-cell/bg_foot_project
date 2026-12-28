@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
   }
   .variant-4 .league-picker [role=option],
   .variant-4 .searchable-select .searchable-select-option {
-    font: 500 .94rem/1.35 'Golos Preview', sans-serif;
+    font: 500 .94rem/1.35 'Golos Text', sans-serif;
     min-height: 42px;
     padding: 10px 12px;
     border: 0;

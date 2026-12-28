@@ -2,6 +2,8 @@ package com.footballstats.backend.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.footballstats.backend.domain.MatchProtocol;
+import com.footballstats.backend.domain.MatchScheduleStatus;
+import com.footballstats.backend.domain.Tour;
 import com.footballstats.backend.domain.MatchProtocolStatus;
 import com.footballstats.backend.domain.MatchEvent;
 import com.footballstats.backend.domain.MatchEventType;
@@ -29,6 +31,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
@@ -55,6 +58,7 @@ class SeasonStandingsServiceTest {
             matchEventRepository,
             seasonStandingsConfigRepository,
             seasonStandingsRowRepository,
+            org.mockito.Mockito.mock(com.footballstats.backend.repository.SeasonPlayoffTieRepository.class),
             new ObjectMapper()
         );
     }
@@ -81,7 +85,7 @@ class SeasonStandingsServiceTest {
         protocol.setAwayScore(1);
         match.setProtocol(protocol);
 
-        when(seasonRepository.findById(1L)).thenReturn(Optional.of(season));
+        when(seasonRepository.findForUpdate(1L)).thenReturn(Optional.of(season));
         when(seasonStandingsConfigRepository.findBySeason_Id(1L)).thenReturn(Optional.of(config));
         when(seasonTeamRepository.findAllBySeasonIdOrderByTeamNameAsc(1L))
             .thenReturn(List.of(seasonTeam(season, home), seasonTeam(season, away)));
@@ -183,13 +187,108 @@ class SeasonStandingsServiceTest {
             );
     }
 
+    @Test
+    void deactivatingDirectoryEntryPreservesSeasonResults() {
+        Season season = season(9L);
+        Team home = team(1L, "Рубин"), away = team(2L, "Волга");
+        away.setActive(false);
+        prepareRecalculation(season, config(season, "[\"POINTS\",\"GOAL_DIFFERENCE\"]"),
+            List.of(home, away), List.of(match(1L, home, away, 2, 0)));
+
+        service.recalculateSeasonStandings(9L, null);
+
+        assertThat(savedRows()).extracting(SeasonStandingsRow::getTeam, SeasonStandingsRow::getPoints,
+            SeasonStandingsRow::getGoalsFor, SeasonStandingsRow::getGoalsAgainst)
+            .containsExactly(tuple(home, 3, 2, 0), tuple(away, 0, 0, 2));
+    }
+
+    @Test
+    void threeWayTieUsesOnlyMatchesWithinTheGroup() {
+        Season season = season(5L);
+        var config = config(season, "[\"POINTS\",\"HEAD_TO_HEAD\",\"GOAL_DIFFERENCE\"]");
+        Team a = team(1L, "Заря"), b = team(2L, "Волга"), c = team(3L, "Атлетик"), d = team(4L, "Рубин");
+        prepareRecalculation(season, config, List.of(a, b, c, d), List.of(
+            match(1L, a, b, 3, 0), match(2L, b, c, 2, 0), match(3L, c, a, 1, 0),
+            match(4L, a, d, 1, 0), match(5L, b, d, 10, 0), match(6L, c, d, 1, 0)
+        ));
+
+        service.recalculateSeasonStandings(5L, null);
+
+        // Mini-table: A +2, B -1 (2 goals), C -1 (1 goal). B leads on overall difference.
+        var rows = savedRows();
+        assertThat(rows).extracting(SeasonStandingsRow::getTeam).containsExactly(a, b, c, d);
+        assertThat(rows).extracting(SeasonStandingsRow::getPoints).containsExactly(6, 6, 6, 0);
+    }
+
+    @Test
+    void fullyTiedMiniTableFallsThroughToNextConfiguredRule() {
+        Season season = season(6L);
+        var config = config(season, "[\"POINTS\",\"HEAD_TO_HEAD\",\"AWAY_GOALS\"]");
+        Team a = team(1L, "Атлетик"), b = team(2L, "Волга"), c = team(3L, "Заря");
+        prepareRecalculation(season, config, List.of(a, b, c), List.of(
+            match(1L, a, b, 0, 0), match(2L, a, c, 5, 0), match(3L, c, b, 0, 1)
+        ));
+        service.recalculateSeasonStandings(6L, null);
+        assertThat(savedRows()).extracting(SeasonStandingsRow::getTeam).containsExactly(b, a, c);
+    }
+
+    @Test
+    void configuredPointsExcludeCancelledPlayoffUnverifiedAndMissingScores() {
+        Season season = season(7L);
+        var config = config(season, null);
+        config.setWinPoints(5);
+        config.setDrawPoints(2);
+        config.setLossPoints(1);
+        Team a = team(1L, "Атлетик"), b = team(2L, "Волга");
+        var cancelled = match(1L, b, a, 3, 0);
+        cancelled.setScheduleStatus(MatchScheduleStatus.CANCELLED);
+        var playoff = match(2L, b, a, 4, 0);
+        var tour = new Tour();
+        tour.setStageType("PLAYOFF");
+        playoff.setTour(tour);
+        var draft = match(3L, b, a, 5, 0);
+        draft.getProtocol().setStatus(MatchProtocolStatus.FINISHED);
+        var incomplete = match(4L, b, a, 6, 0);
+        incomplete.getProtocol().setAwayScore(null);
+        prepareRecalculation(season, config, List.of(a, b), List.of(cancelled, playoff, draft, incomplete,
+            match(5L, b, a, 1, 3), match(6L, a, b, 2, 2)));
+        service.recalculateSeasonStandings(7L, null);
+        assertThat(savedRows()).extracting(SeasonStandingsRow::getPoints, SeasonStandingsRow::getMatchesPlayed,
+            SeasonStandingsRow::getWins, SeasonStandingsRow::getDraws, SeasonStandingsRow::getLosses,
+            SeasonStandingsRow::getGoalsFor, SeasonStandingsRow::getGoalsAgainst)
+            .containsExactly(org.assertj.core.groups.Tuple.tuple(7, 2, 1, 1, 0, 5, 3),
+                org.assertj.core.groups.Tuple.tuple(3, 2, 0, 1, 1, 3, 5));
+    }
+
+    @Test
+    void russianAlphabetPlacesYoBetweenEAndZh() {
+        Season season = season(8L);
+        Team e = team(1L, "Енисей"), yo = team(2L, "Ёж"), zh = team(3L, "Железнодорожник");
+        prepareRecalculation(season, config(season, null), List.of(zh, yo, e), List.of());
+        service.recalculateSeasonStandings(8L, null);
+        assertThat(savedRows()).extracting(SeasonStandingsRow::getTeam).containsExactly(e, yo, zh);
+    }
+
+    @Test
+    void emptyOrUnsupportedCriteriaCannotBeSavedButLegacyDefaultsStillLoad() {
+        var mapper = new ObjectMapper();
+        for (var rules : List.of(List.<String>of(), List.of("POINTS", "ALPHABETICAL"),
+                List.of("POINTS", " ", "UNKNOWN", "ALPHABETICAL"))) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> StandingsRankingRules.toJson(rules, mapper))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("критерий");
+        }
+        assertThat(StandingsRankingRules.fromJson("[]", mapper)).isEqualTo(StandingsRankingRules.DEFAULT_RULES);
+        var saved = StandingsRankingRules.toJson(List.of("HEAD_TO_HEAD"), mapper);
+        assertThat(StandingsRankingRules.fromJson(saved, mapper)).containsExactly("POINTS", "HEAD_TO_HEAD", "ALPHABETICAL");
+    }
+
     private void prepareRecalculation(
         Season season,
         SeasonStandingsConfig config,
         List<Team> teams,
         List<TourMatch> matches
     ) {
-        when(seasonRepository.findById(season.getId())).thenReturn(Optional.of(season));
+        when(seasonRepository.findForUpdate(season.getId())).thenReturn(Optional.of(season));
         when(seasonStandingsConfigRepository.findBySeason_Id(season.getId())).thenReturn(Optional.of(config));
         when(seasonTeamRepository.findAllBySeasonIdOrderByTeamNameAsc(season.getId()))
             .thenReturn(teams.stream().map(team -> seasonTeam(season, team)).toList());

@@ -126,14 +126,19 @@ public class AccessControlService {
     @Transactional
     @com.footballstats.backend.audit.AuditedAction(entity="TEAM_ACCESS",idParam="targetUserId",action="TEAM_ACCESS_GRANTED",actorParam="actorUserId")
     public void assignTeamScope(Long actorUserId, Long targetUserId, AssignTeamScopeRequest request) {
-        if (userTeamScopeRepository.findByUser_IdAndTeam_IdAndActiveTrue(targetUserId, request.getTeamId()).isPresent()) {
-            throw new IllegalArgumentException("Доступ к этой команде уже выдан.");
-        }
-
-        AppUser user = appUserRepository.findById(targetUserId)
+        AppUser user = appUserRepository.findForTeamAssignment(targetUserId)
             .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
-        Team team = teamRepository.findById(request.getTeamId())
-            .orElseThrow(() -> new IllegalArgumentException("Команда не найдена."));
+        Team team = teamRepository.findById(request.getTeamId()).filter(Team::isActive)
+            .orElseThrow(() -> new IllegalArgumentException("Команда не найдена или деактивирована."));
+        var now = OffsetDateTime.now();
+        for (var existing : userTeamScopeRepository.findByUser_IdAndActiveTrue(targetUserId)) {
+            if (existing.getValidTo() != null && !existing.getValidTo().isAfter(now)) {
+                existing.setActive(false);
+            } else {
+                throw new IllegalArgumentException("Сначала снимите назначение команды «" + existing.getTeam().getName() + "».");
+            }
+        }
+        userTeamScopeRepository.flush();
 
         UserTeamScope scope = new UserTeamScope();
         scope.setUser(user);
@@ -160,13 +165,24 @@ public class AccessControlService {
 
     @Transactional(readOnly = true)
     public UserAccessResponse getUserAccess(Long userId) {
+        return buildUserAccess(userId, false);
+    }
+
+    @Transactional(readOnly = true)
+    public UserAccessResponse getAccessForAdministration(Long userId) {
+        return buildUserAccess(userId, true);
+    }
+
+    private UserAccessResponse buildUserAccess(Long userId, boolean administration) {
         AppUser user = appUserRepository.findById(userId)
             .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
 
         List<String> roles = getRoleCodes(userId);
         List<RoleAnnotationResponse> roleAnnotations = buildRoleAnnotations(roles);
 
+        OffsetDateTime now = OffsetDateTime.now();
         List<TeamScopeResponse> teamScopes = userTeamScopeRepository.findByUser_IdAndActiveTrue(userId).stream()
+            .filter(scope -> administration || (roles.contains(RoleCode.TEAM_REP.name()) && scope.isEffectiveAt(now)))
             .sorted(Comparator.comparing(scope -> scope.getTeam().getName()))
             .map(scope -> new TeamScopeResponse(
                 scope.getTeam().getId(),
@@ -229,19 +245,8 @@ public class AccessControlService {
 
     @Transactional(readOnly = true)
     public boolean hasTeamPermission(Long userId, Long teamId, String permissionCode) {
-        UserTeamScope scope = userTeamScopeRepository.findByUser_IdAndTeam_IdAndActiveTrue(userId, teamId)
-            .orElse(null);
-        if (scope == null) {
-            return false;
-        }
-
-        OffsetDateTime now = OffsetDateTime.now();
-        if (scope.getValidFrom() != null && now.isBefore(scope.getValidFrom())) {
-            return false;
-        }
-        if (scope.getValidTo() != null && now.isAfter(scope.getValidTo())) {
-            return false;
-        }
+        UserTeamScope scope = userTeamScopeRepository.currentScope(userId).orElse(null);
+        if (scope == null || !scope.getTeam().getId().equals(teamId)) return false;
 
         return switch (permissionCode) {
             case "ROSTER_EDIT" -> scope.isCanEditRoster();

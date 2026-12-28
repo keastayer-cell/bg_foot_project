@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,12 +18,23 @@ public interface TourMatchRepository extends JpaRepository<TourMatch, Long> {
     long countByTour_IdAndActiveTrue(Long tourId);
 
     @Query("""
+        select count(m) > 0 from TourMatch m
+        where m.active = true and m.tour.active = true
+          and m.scheduleStatus <> com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
+          and m.kickoffAt = :kickoff and (:exceptId is null or m.id <> :exceptId)
+          and (m.homeTeam.id in :ids or m.awayTeam.id in :ids)
+        """)
+    boolean hasKickoffConflict(@Param("ids") List<Long> ids, @Param("kickoff") OffsetDateTime kickoff,
+                               @Param("exceptId") Long exceptId);
+
+    @Query("""
       SELECT COUNT(tm)
       FROM TourMatch tm
       JOIN tm.tour tour
       WHERE tour.season.id = :seasonId
         AND tour.stageType = :stageType
-        AND tm.active = TRUE
+        AND tour.active = TRUE AND tm.active = TRUE
+        AND tm.scheduleStatus <> com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
         AND ((tm.homeTeam.id = :firstTeamId AND tm.awayTeam.id = :secondTeamId)
         OR (tm.homeTeam.id = :secondTeamId AND tm.awayTeam.id = :firstTeamId))
       """)
@@ -150,6 +162,7 @@ public interface TourMatchRepository extends JpaRepository<TourMatch, Long> {
         JOIN FETCH tm.awayTeam awayTeam
         LEFT JOIN FETCH tm.protocol protocol
         WHERE tm.active = TRUE
+          AND tour.active = TRUE
           AND tour.published = TRUE
           AND (homeTeam.id = :teamId OR awayTeam.id = :teamId)
         ORDER BY tm.kickoffAt DESC, tm.id DESC

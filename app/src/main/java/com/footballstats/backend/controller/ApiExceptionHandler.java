@@ -92,10 +92,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error(
-            "Unhandled API error for {} {} type={}",
+            "Unhandled API error for {} {} type={} stack={}",
             request.getMethod(),
             request.getRequestURI(),
-            ex.getClass().getSimpleName()
+            ex.getClass().getSimpleName(),
+            java.util.Arrays.toString(ex.getStackTrace())
         );
         return error(HttpStatus.INTERNAL_SERVER_ERROR, "Внутренняя ошибка сервера.", request);
     }

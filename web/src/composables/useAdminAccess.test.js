@@ -20,6 +20,28 @@ function createAccess(request = vi.fn()) {
 }
 
 describe('useAdminAccess', () => {
+  it('requires an explicit choice and preserves the selected assignment and permissions', async () => {
+    const user = { id: 3, userId: 3, email: 'rep@example.test', roles: ['TEAM_REP'] }
+    const keep = { teamId: 2, teamName: 'Заря', canEditApplication: false }
+    let teamScopes = [{ teamId: 1, teamName: 'Волга' }, keep]
+    const request = vi.fn(async (path, options) => {
+      if (path.includes('/users?')) return { content: [user] }
+      if (options.method === 'DELETE') teamScopes = [keep]
+      return { ...user, teamScopes }
+    })
+    const access = createAccess(request)
+    await access.loadRepresentativeUsers()
+    access.repSelectedEmail.value = user.email
+    access.findRepresentative()
+    await vi.waitFor(() => expect(access.repHasMultipleTeamScopes.value).toBe(true))
+    expect(access.repSelectedTeamId.value).toBe('')
+    access.repSelectedTeamId.value = '2'
+    await access.saveRepresentativeTeam()
+    expect(access.repCurrentTeamScope.value).toEqual(keep)
+    expect(request.mock.calls.filter(([, options]) => options.method !== 'GET'))
+      .toEqual([['/api/admin/access/users/3/team-scopes/1', { method: 'DELETE' }]])
+  })
+
   it('requires a user query before role search', () => {
     const request = vi.fn()
     const { errorMessage, findUserForRoles } = createAccess(request)
@@ -76,15 +98,14 @@ describe('useAdminAccess', () => {
     expect(errorMessage.value).toBe('Такая роль уже назначена.')
   })
 
-  it('captures a reset link before clearing the previous result', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    vi.stubGlobal('navigator', { clipboard: { writeText } })
-    const access = createAccess()
-    access.passwordResetResult.value = { resetPath: '/reset-password?token=test' }
-
-    await access.copyPasswordResetLink()
-
-    expect(writeText).toHaveBeenCalledWith('/reset-password?token=test')
-    vi.unstubAllGlobals()
+  it('keeps the reset delivery confirmation without a raw link', async () => {
+    const result = { email: 'user@test.ru', expiresAt: '2026-12-28T12:00:00Z' }
+    const access = createAccess(vi.fn().mockResolvedValueOnce({ content: [{ id: 7, email: result.email }] })
+      .mockResolvedValueOnce(result).mockResolvedValueOnce({ userId: 7, email: result.email }))
+    access.rolesSearch.value = result.email
+    await access.findUserForRoles()
+    await vi.waitFor(() => expect(access.rolesFoundUser.value?.id).toBe(7))
+    await access.resetPasswordForFoundUser()
+    expect(access.passwordResetResult.value).toEqual(result)
   })
 })

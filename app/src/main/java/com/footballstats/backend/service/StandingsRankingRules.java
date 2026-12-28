@@ -62,6 +62,10 @@ public final class StandingsRankingRules {
     }
 
     public static String toJson(List<String> rawRules, ObjectMapper objectMapper) {
+        if (rawRules != null && rawRules.stream().map(StandingsRankingRules::normalizeCode)
+                .noneMatch(code -> code != null && !POINTS.equals(code) && !ALPHABETICAL.equals(code))) {
+            throw new IllegalArgumentException("Добавьте хотя бы один дополнительный критерий таблицы.");
+        }
         try {
             return objectMapper.writeValueAsString(normalize(rawRules));
         } catch (JsonProcessingException exception) {

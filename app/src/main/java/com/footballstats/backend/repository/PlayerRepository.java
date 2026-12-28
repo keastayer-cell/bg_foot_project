@@ -11,6 +11,14 @@ import java.util.List;
 
 public interface PlayerRepository extends JpaRepository<Player, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Player p where p.id in :ids order by p.id")
+    List<Player> lockApplicants(@Param("ids") java.util.Collection<Long> ids);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Player p where p.id = (select r.player.id from SeasonTransferRequest r where r.id = :requestId)")
+    java.util.Optional<Player> lockTransferPlayer(@Param("requestId") Long requestId);
+
     interface CareerStats {
         Long getPlayerId();
         int getGoals();
@@ -88,6 +96,16 @@ public interface PlayerRepository extends JpaRepository<Player, Long> {
         SELECT p
         FROM Player p
         WHERE p.active = TRUE
+          AND NOT EXISTS (
+                SELECT 1 FROM SeasonApplicationPlayer row
+                WHERE row.player.id=p.id AND row.application.season.id=:seasonId
+                  AND row.application.team.id<>:teamId
+                  AND row.application.status=com.footballstats.backend.domain.SeasonApplicationStatus.SUBMITTED
+          )
+          AND NOT EXISTS (
+                SELECT 1 FROM PlayerTeam pt
+                WHERE pt.player.id=p.id AND pt.active=TRUE AND pt.team.id<>:teamId
+          )
           AND NOT EXISTS (
                 SELECT 1
                 FROM SeasonPlayer sp

@@ -88,9 +88,12 @@ public class MatchController {
                 .map(playerStat -> new MatchProtocolService.PlayerProtocolStatDraft(
                     playerStat.teamId(),
                     playerStat.playerId(),
-                    playerStat.goals(),
-                    playerStat.yellowCards(),
-                    playerStat.redCards()
+                    java.util.Objects.requireNonNullElse(playerStat.goals(), 0),
+                    java.util.Objects.requireNonNullElse(playerStat.yellowCards(), 0),
+                    java.util.Objects.requireNonNullElse(playerStat.redCards(), 0),
+                    java.util.Objects.requireNonNullElse(playerStat.penaltyGoals(), 0),
+                    java.util.Objects.requireNonNullElse(playerStat.missedPenalties(), 0),
+                    java.util.Objects.requireNonNullElse(playerStat.ownGoals(), 0)
                 ))
                 .toList(),
             currentUserId(authentication),
@@ -108,6 +111,7 @@ public class MatchController {
     }
 
     @PutMapping("/{matchId}/lineups/{teamId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','TEAM_REP')")
     public ResponseEntity<MatchDetailsResponse> upsertLineup(
         @PathVariable Long matchId,
         @PathVariable Long teamId,
@@ -131,6 +135,7 @@ public class MatchController {
             match.getId(),
             match.getTour().getId(),
             match.getTour().getName(),
+            match.getTour().getStageType(),
             match.getTour().getSeason().getId(),
             match.getTour().getSeason().getName(),
             match.getTour().getCompetition() == null
@@ -251,6 +256,7 @@ public class MatchController {
         Long id,
         Long tourId,
         String tourName,
+        String stageType,
         Long seasonId,
         String seasonName,
         Integer playersOnField,
@@ -357,7 +363,7 @@ public class MatchController {
         String notes,
         OffsetDateTime startedAt,
         OffsetDateTime finishedAt,
-        List<@Valid MatchPlayerStatUpsertRequest> playerStats
+        List<@NotNull @Valid MatchPlayerStatUpsertRequest> playerStats
     ) {}
 
     public record MatchPlayerStatUpsertRequest(
@@ -365,7 +371,10 @@ public class MatchController {
         @NotNull(message = "playerId обязателен.") Long playerId,
         @jakarta.validation.constraints.PositiveOrZero Integer goals,
         @jakarta.validation.constraints.PositiveOrZero Integer yellowCards,
-        @jakarta.validation.constraints.PositiveOrZero Integer redCards
+        @jakarta.validation.constraints.PositiveOrZero Integer redCards,
+        @jakarta.validation.constraints.PositiveOrZero Integer penaltyGoals,
+        @jakarta.validation.constraints.PositiveOrZero Integer missedPenalties,
+        @jakarta.validation.constraints.PositiveOrZero Integer ownGoals
     ) {}
 
     public record MatchLineupUpsertRequest(

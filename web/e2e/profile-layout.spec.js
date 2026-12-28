@@ -26,3 +26,31 @@ test('profile sections are readable and preserve form input', async ({ page }) =
   await page.screenshot({ path: '/tmp/bg-profile-mobile.png', fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
+
+test('desktop email change requires password and clears it after submit', async ({ page }) => {
+  const user = { id: 1, userId: 1, name: 'Тест', email: 'user@example.org', roles: ['USER'] }
+  await page.addInitScript(() => localStorage.setItem('football_stats_persistent_session', '1'))
+  await page.route('http://127.0.0.1:8080/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/account' && route.request().method() === 'PATCH') {
+      const data = route.request().postDataJSON()
+      expect(data.currentPassword).toBe('test-current')
+      user.email = data.email
+    }
+    const json = path.startsWith('/api/auth/') || path === '/api/admin/access/me' || path === '/api/account'
+      ? { ...user, token: 'test' } : []
+    await route.fulfill({ json })
+  })
+  await page.goto('/profile')
+  const form = page.locator('#account-profile')
+  const password = form.locator('input[type=password]')
+  await expect(password).toHaveCount(0)
+  await form.locator('input[type=email]').fill('new@example.org')
+  await expect(password).toHaveAttribute('required', '')
+  await password.fill('test-current')
+  await form.getByRole('button', { name: 'Сохранить изменения' }).click()
+  await expect(form.getByText('Данные профиля обновлены.')).toBeVisible()
+  await expect(password).toHaveCount(0)
+  await form.locator('input[type=email]').fill('other@example.org')
+  await expect(password).toHaveValue('')
+})

@@ -1,0 +1,1141 @@
+/* Original palette for narrow screens and the standalone comparison. */
+:root {
+	color-scheme: dark;
+	--bg: #0b1023;
+	--bg-soft: #131a34;
+	--line: rgba(255, 255, 255, 0.14);
+	--text: #eef1ff;
+	--muted: #b6bdd8;
+	--brand: #61e8a2;
+	--brand-strong: #2fcd7f;
+	--field-bg: linear-gradient(180deg, rgba(22, 31, 67, 0.96), rgba(14, 21, 47, 0.98));
+	--field-bg-hover: linear-gradient(180deg, rgba(25, 36, 76, 0.98), rgba(16, 25, 54, 1));
+	--field-border: rgba(124, 163, 255, 0.28);
+	--field-border-strong: rgba(97, 232, 162, 0.62);
+	--field-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 18px rgba(5, 10, 28, 0.16);
+}
+
+body {
+	color: var(--text);
+	background: linear-gradient(180deg, #0b1023 0%, #080b19 100%);
+}
+
+body::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -2;
+	background-image:
+		linear-gradient(180deg, rgba(8, 12, 30, 0.9), rgba(8, 10, 24, 0.94)),
+		url("./assets/bogorodsk-bg.svg");
+	background-size: cover, cover;
+	background-position: center, center;
+	background-repeat: no-repeat, no-repeat;
+	filter: saturate(0.95) contrast(1.03);
+}
+
+body::after {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background:
+		radial-gradient(70% 70% at 50% 12%, rgba(65, 95, 225, 0.08), rgba(10, 14, 32, 0) 70%),
+		linear-gradient(180deg, rgba(9, 13, 32, 0.18), rgba(8, 11, 25, 0.36));
+}
+
+a {
+	color: inherit;
+}
+
+.auth-profile-btn small {
+	color: var(--muted);
+}
+
+.account-hero {
+	background:
+		radial-gradient(circle at 85% 15%, rgba(97, 232, 162, 0.13), transparent 34%),
+		linear-gradient(135deg, rgba(25, 37, 78, 0.98), rgba(10, 16, 38, 0.98));
+}
+
+.account-kicker {
+	color: var(--brand);
+}
+
+.account-role-chip {
+	border: 1px solid rgba(97, 232, 162, 0.3);
+	border-radius: 999px;
+	background: rgba(97, 232, 162, 0.1);
+	color: #b8f8d7;
+}
+
+.account-panel-head {
+	border-bottom: 1px solid var(--line);
+}
+
+.account-form label {
+	color: var(--muted);
+}
+
+.account-favorites > div {
+	border: 1px solid var(--line);
+	border-radius: 11px;
+	background: rgba(7, 12, 30, 0.42);
+}
+
+.account-favorites small {
+	color: var(--brand);
+}
+
+.account-favorites button {
+	border: 0;
+	background: transparent;
+	color: var(--muted);
+}
+
+.account-access-item,
+.account-team {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(7, 12, 30, 0.42);
+}
+
+.account-access-item p,
+.account-team span {
+	color: var(--muted);
+}
+
+.account-danger {
+	border-color: rgba(255, 108, 130, 0.28);
+}
+
+.notification-setting-head {
+	color: var(--muted);
+}
+
+.notification-setting-row {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(7, 12, 30, 0.42);
+}
+
+.notification-setting-row small {
+	color: var(--muted);
+}
+
+.notification-setting-row input {
+	accent-color: var(--brand-strong);
+}
+
+.topbar {
+	border-bottom: 1px solid var(--line);
+	background: transparent;
+}
+
+.brand-link {
+	border-radius: 12px;
+}
+
+.brand-link:focus-visible {
+	outline: 2px solid rgba(97, 232, 162, 0.55);
+	outline-offset: 2px;
+}
+
+.brand-emblem {
+	background: transparent;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+}
+
+.brand-emblem::before {
+	border-radius: 28px;
+	background:
+		radial-gradient(70% 70% at 50% 18%, rgba(151, 176, 255, 0.18), rgba(151, 176, 255, 0) 68%),
+		linear-gradient(180deg, rgba(17, 24, 58, 0.7), rgba(8, 12, 29, 0.12));
+	filter: blur(1px);
+	box-shadow: 0 10px 26px rgba(3, 8, 23, 0.22);
+}
+
+.brand-emblem-img {
+	filter: contrast(1.06) saturate(0.96) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.28));
+}
+
+.brand-row:hover .brand-emblem-img {
+	filter:
+		saturate(0.98)
+		contrast(1.05)
+		brightness(1.02)
+		drop-shadow(0 10px 18px rgba(0, 0, 0, 0.32));
+}
+
+.brand-sub {
+	color: var(--muted);
+}
+
+.topnav {
+	border: 1px solid rgba(255, 255, 255, 0.09);
+	border-radius: 14px;
+	background: rgba(255, 255, 255, 0.025);
+}
+
+.topnav-tools {
+	border-left: 1px solid var(--line);
+}
+
+.topnav a {
+	border-radius: 10px;
+}
+
+.topnav a.router-link-active {
+	background: rgba(97, 232, 162, 0.18);
+	border: 1px solid rgba(97, 232, 162, 0.35);
+}
+
+.auth-strip {
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.auth-name {
+	color: var(--text);
+}
+
+.auth-modal {
+	background:
+		radial-gradient(120% 140% at 0% 0%, rgba(97, 232, 162, 0.08), rgba(97, 232, 162, 0) 32%),
+		linear-gradient(180deg, rgba(24, 35, 73, 0.98) 0%, rgba(16, 24, 50, 0.99) 100%);
+	border-color: rgba(124, 163, 255, 0.26);
+	box-shadow: 0 28px 64px rgba(3, 8, 23, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.auth-dialog {
+	border-radius: 24px;
+}
+
+.auth-modal-kicker {
+	color: rgba(151, 176, 255, 0.78);
+}
+
+.auth-modal-close {
+	border-radius: 16px;
+	background: rgba(73, 107, 138, 0.34);
+	border-color: rgba(136, 170, 214, 0.26);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.auth-tabs-shell {
+	border-radius: 18px;
+	border: 1px solid rgba(124, 163, 255, 0.16);
+	background: rgba(10, 17, 39, 0.62);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.auth-tab-btn {
+	border-radius: 14px;
+	background: transparent;
+	border-color: transparent;
+}
+
+.auth-tab-active {
+	border-color: rgba(97, 232, 162, 0.42);
+	background: linear-gradient(180deg, rgba(46, 90, 80, 0.54), rgba(27, 54, 51, 0.7));
+	color: var(--text);
+	box-shadow: 0 8px 18px rgba(4, 10, 28, 0.2);
+}
+
+.auth-field-label {
+	color: rgba(240, 244, 255, 0.96);
+	}
+
+.auth-field input {
+	border-radius: 18px;
+	background: linear-gradient(180deg, rgba(18, 28, 63, 0.98), rgba(11, 18, 42, 1));
+	border-color: rgba(93, 126, 215, 0.44);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 18px rgba(2, 8, 24, 0.14);
+}
+
+.password-toggle {
+	border-radius: 18px;
+	background: linear-gradient(180deg, rgba(52, 73, 110, 0.6), rgba(35, 55, 92, 0.7));
+	border-color: rgba(124, 163, 255, 0.28);
+}
+
+.auth-actions-note {
+	color: rgba(182, 189, 216, 0.9);
+}
+
+.auth-forgot-link {
+	border: 0;
+	background: transparent;
+	color: rgba(151, 176, 255, 0.96);
+}
+
+.auth-forgot-link:hover {
+	color: var(--text);
+}
+
+.auth-forgot-description {
+	color: rgba(182, 189, 216, 0.9);
+}
+
+.auth-submit-btn {
+	border-radius: 18px;
+}
+
+.global-footer-contact {
+	border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.global-footer-contact-kicker {
+	color: rgba(208, 214, 235, 0.58);
+}
+
+.global-footer-contact-label {
+	color: rgba(208, 214, 235, 0.5);
+}
+
+.global-footer-contact-link {
+	color: rgba(208, 214, 235, 0.68);
+}
+
+.global-footer-contact-link:hover {
+	color: rgba(223, 255, 238, 0.82);
+}
+
+@media (max-width: 640px) {
+
+	.topnav-tools {
+		border-top: 1px solid var(--line);
+		border-left: 0;
+	}
+
+	.auth-dialog {
+		border-radius: 20px;
+	}
+}
+
+@media (max-width: 480px) {
+
+	.topnav a,
+	.auth-strip,
+	.topbar-right > .btn-ghost {
+		border-radius: 14px;
+	}
+}
+
+/* Навигация находится в лениво загружаемой админке. Держим её базовый layout
+   в основном CSS, чтобы при перезапуске Vite не возникала смесь новой разметки
+   со старым scoped-стилем компонента. */
+.admin-workspace .admin-navigation {
+	border: 1px solid rgba(124, 163, 255, 0.16);
+	border-radius: 8px;
+	background: rgba(10, 17, 38, 0.86);
+}
+
+.admin-workspace .admin-navigation-group {
+	border-bottom: 1px solid rgba(124, 163, 255, 0.12);
+}
+
+.admin-workspace .admin-navigation-group:last-child {
+	border-bottom: 0;
+}
+
+.admin-workspace .admin-navigation-title {
+	color: rgba(208, 214, 235, 0.58);
+}
+
+.admin-workspace .admin-navigation-button {
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: rgba(239, 243, 255, 0.78);
+}
+
+.admin-workspace .admin-navigation-button:hover {
+	border-color: rgba(124, 163, 255, 0.18);
+	background: rgba(31, 47, 66, 0.58);
+	color: var(--text);
+}
+
+.admin-workspace .admin-navigation-button.is-active {
+	border-color: rgba(97, 232, 162, 0.34);
+	background: rgba(31, 76, 66, 0.5);
+	color: var(--text);
+}
+
+.admin-workspace .admin-navigation-external {
+	color: rgba(151, 176, 255, 0.78);
+}
+
+@media (max-width: 860px) {
+
+	.admin-workspace .admin-navigation-mobile {
+		color: rgba(208, 214, 235, 0.68);
+	}
+}
+
+.admin-panel-kicker {
+	color: var(--brand);
+}
+
+.admin-step-section {
+	border: 1px solid rgba(124, 163, 255, 0.18);
+	border-radius: 14px;
+	background: rgba(10, 16, 37, 0.62);
+}
+
+.admin-step-heading {
+	border-bottom: 1px solid rgba(124, 163, 255, 0.14);
+}
+.admin-step-heading p { color: var(--muted); }
+
+.admin-step-number {
+	border: 1px solid rgba(97, 232, 162, 0.35);
+	border-radius: 7px;
+	color: var(--brand);
+}
+
+.admin-step-count {
+	border-radius: 6px;
+	background: rgba(124, 163, 255, 0.12);
+	color: #cbd8ff;
+}
+
+.admin-primary-actions {
+	border-top: 1px solid rgba(124, 163, 255, 0.14);
+}
+
+.admin-record-placeholder {
+	border: 1px dashed rgba(124, 163, 255, 0.2);
+	border-radius: 10px;
+	color: var(--muted);
+}
+
+.admin-danger-zone {
+	border: 1px solid rgba(255, 115, 115, 0.2);
+	border-radius: 10px;
+	background: rgba(255, 115, 115, 0.045);
+}
+.admin-danger-zone p { color: var(--muted); }
+
+.admin-surface {
+	border-radius: 18px;
+	border: 1px solid rgba(124, 163, 255, 0.16);
+	background: linear-gradient(180deg, rgba(17, 25, 56, 0.72), rgba(10, 16, 37, 0.82));
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.admin-list-item {
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: rgba(255, 255, 255, 0.035);
+}
+
+.admin-role-badge {
+	border-radius: 20px;
+	border: 1px solid rgba(97, 232, 162, 0.4);
+	background: rgba(97, 232, 162, 0.1);
+	color: #61e8a2;
+}
+
+.admin-role-remove {
+	background: none;
+	border: none;
+	color: rgba(97, 232, 162, 0.6);
+}
+
+.admin-role-remove:hover {
+	color: #ff7b7b;
+}
+
+.admin-subnav {
+	border-radius: 16px;
+	border: 1px solid rgba(124, 163, 255, 0.16);
+	background: rgba(13, 21, 47, 0.72);
+}
+
+.admin-subnav-btn {
+	border-radius: 12px;
+	border-color: transparent;
+	background: transparent;
+}
+
+.admin-subnav-active {
+	border-color: var(--brand) !important;
+	color: var(--brand) !important;
+	background: rgba(97, 232, 162, 0.1) !important;
+	box-shadow: inset 0 0 0 1px rgba(97, 232, 162, 0.1);
+}
+
+.admin-found-user {
+	border: 1px solid rgba(124, 163, 255, 0.16);
+	border-radius: 16px;
+	background: linear-gradient(180deg, rgba(17, 25, 56, 0.72), rgba(10, 16, 37, 0.82));
+}
+
+.admin-found-email {
+	color: var(--text);
+}
+
+.admin-role-manage-row {
+	border-top: 1px solid rgba(124, 163, 255, 0.12);
+}
+
+.admin-add-role-row {
+	border-top: 1px solid rgba(124, 163, 255, 0.12);
+}
+
+.btn-danger {
+	border: 1px solid rgba(255, 115, 115, 0.55);
+	background: linear-gradient(180deg, rgba(255, 110, 110, 0.26), rgba(214, 67, 67, 0.2));
+	color: #ffecec;
+	border-radius: 10px;
+}
+
+.btn-danger:hover {
+	border-color: rgba(255, 127, 127, 0.8);
+	box-shadow: 0 4px 12px rgba(255, 94, 94, 0.25);
+}
+
+.admin-add-btn {
+	border-color: rgba(97, 232, 162, 0.55);
+	color: var(--text);
+	background: rgba(97, 232, 162, 0.12);
+}
+
+.admin-match-row {
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+
+.admin-field span {
+	color: var(--muted);
+}
+
+.admin-remove-check {
+	border-radius: 8px;
+	border: 1px solid rgba(255, 255, 255, 0.32);
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--text);
+}
+
+.admin-remove-check:hover {
+	border-color: rgba(255, 127, 127, 0.75);
+	background: rgba(255, 127, 127, 0.18);
+}
+
+.season-box {
+	background: rgba(19, 26, 52, 0.82);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+
+input,
+textarea,
+select {
+	color: var(--text);
+	background: var(--field-bg);
+	border: 1px solid var(--field-border);
+	border-radius: 12px;
+	box-shadow: var(--field-shadow);
+}
+
+select {
+	--select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239feec0' d='M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");
+	border-color: var(--field-border);
+	background-color: #16224a;
+	background-image:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01)),
+		linear-gradient(180deg, rgba(10, 16, 37, 0), rgba(10, 16, 37, 0)),
+		var(--select-chevron);
+	background-repeat: no-repeat, no-repeat, no-repeat;
+	background-size: auto, auto, 18px;
+	background-position: center, center, right 14px center;
+	color-scheme: dark;
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+select:hover {
+	border-color: rgba(97, 232, 162, 0.55);
+	background: var(--field-bg-hover);
+}
+
+.home-page select {
+	background-color: #18213a;
+	background-image: var(--select-chevron);
+	background-repeat: no-repeat;
+	background-size: 18px;
+	background-position: right 14px center;
+	box-shadow: none;
+}
+
+.home-page select:hover {
+	background-color: #1e2946;
+}
+
+select:focus-visible {
+	outline: none;
+	border-color: rgba(97, 232, 162, 0.78);
+	box-shadow: 0 0 0 3px rgba(97, 232, 162, 0.18), var(--field-shadow);
+}
+
+select option,
+select optgroup {
+	background: #16224a;
+	color: var(--text);
+}
+
+.card {
+	background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.card.auth-modal {
+	background: linear-gradient(180deg, #1a2348 0%, #141d3d 100%);
+	border-color: rgba(255, 255, 255, 0.2);
+}
+
+.stats-table th,
+.stats-table td {
+	border-bottom: 1px solid var(--line);
+}
+
+.stats-table tr:last-child td {
+	border-bottom: 0;
+}
+
+.tour-card {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.match-item {
+	border: 1px solid var(--line);
+	background: rgba(255, 255, 255, 0.03);
+	border-radius: 12px;
+	color: var(--text);
+}
+
+.match-item:hover {
+	border-color: rgba(97, 232, 162, 0.45);
+}
+
+.match-meta {
+	color: var(--muted);
+}
+
+.status-chip {
+	border: 1px solid var(--line);
+	border-radius: 999px;
+}
+
+.status-scheduled {
+	color: #d7dcef;
+}
+
+.status-lineups {
+	color: #c7e9b4;
+}
+
+.status-played {
+	color: #8bf0bc;
+}
+
+.player-card,
+.team-card {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.stats-row {
+	color: var(--muted);
+}
+
+.players-row {
+	border-bottom: 1px solid var(--line);
+}
+
+.players-row:last-child {
+	border-bottom: 0;
+}
+
+.players-name-btn {
+	background: none;
+	border: none;
+	color: var(--brand);
+}
+
+.players-name-btn:hover {
+	color: var(--brand-strong);
+}
+
+.modal-backdrop {
+	background:
+		radial-gradient(60% 70% at 50% 20%, rgba(38, 63, 140, 0.24), rgba(7, 12, 29, 0) 70%),
+		rgba(3, 6, 18, 0.88);
+	backdrop-filter: blur(8px);
+}
+
+.player-modal-header h3 {
+	color: var(--brand);
+}
+
+.player-avatar {
+	background: var(--bg-soft);
+	border: 2px solid var(--line);
+	border-radius: 8px;
+}
+
+.info-section label {
+	color: var(--muted);
+}
+
+.info-section p {
+	color: var(--text);
+}
+
+.team-season {
+	background: var(--bg-soft);
+	border-radius: 4px;
+	border-left: 3px solid var(--brand);
+}
+
+.season-year {
+	color: var(--brand);
+}
+
+.season-team {
+	color: var(--text);
+}
+
+.player-stats {
+	background: var(--bg-soft);
+	border-radius: 8px;
+}
+
+.stat-label {
+	color: var(--muted);
+}
+
+.stat-value {
+	color: var(--brand);
+}
+
+.stat-value.yellow {
+	color: #ffd700;
+}
+
+.stat-value.red {
+	color: #ff6b6b;
+}
+
+.btn-primary,
+.btn-ghost {
+	border-radius: 10px;
+	border: 1px solid transparent;
+}
+
+.btn-primary {
+	background: linear-gradient(180deg, var(--brand), var(--brand-strong));
+	color: #052312;
+}
+
+.btn-primary:hover {
+	background: linear-gradient(180deg, var(--brand-strong), var(--brand));
+	box-shadow: 0 4px 12px rgba(97, 232, 162, 0.3);
+}
+
+.btn-primary:active {
+	box-shadow: 0 2px 6px rgba(97, 232, 162, 0.2);
+}
+
+.btn-ghost {
+	border-color: var(--line);
+	color: var(--text);
+	background: rgba(97, 232, 162, 0.1);
+}
+
+.btn-ghost:hover {
+	color: var(--brand);
+	border-color: var(--brand);
+	background: rgba(97, 232, 162, 0.2);
+}
+
+.btn-ghost:active {
+	background: rgba(97, 232, 162, 0.15);
+}
+
+.btn-ghost:disabled {
+	color: var(--muted);
+	border-color: var(--line);
+	background: transparent;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.empty-text {
+	color: var(--muted);
+}
+
+.error-text {
+	color: #ff7f7f;
+}
+
+.success-text {
+	color: #9de8c2;
+}
+
+.ui-state {
+	border: 1px solid rgba(124, 163, 255, 0.18);
+	border-radius: 8px;
+	background: rgba(9, 15, 36, 0.48);
+}
+
+.ui-state-mark {
+	border-radius: 50%;
+	color: #aeb9dd;
+	background: rgba(124, 163, 255, 0.12);
+	border: 1px solid rgba(124, 163, 255, 0.22);
+}
+
+.ui-state-copy p {
+	color: var(--muted);
+}
+
+.ui-state--error {
+	border-color: rgba(255, 127, 127, 0.3);
+	background: rgba(85, 28, 39, 0.2);
+}
+
+.ui-state--error .ui-state-mark {
+	color: #ffd5d5;
+	border-color: rgba(255, 127, 127, 0.36);
+	background: rgba(255, 94, 94, 0.14);
+}
+
+.ui-state--success {
+	border-color: rgba(97, 232, 162, 0.3);
+	background: rgba(30, 94, 71, 0.18);
+}
+
+.ui-state--success .ui-state-mark {
+	color: #c8ffe2;
+	border-color: rgba(97, 232, 162, 0.36);
+	background: rgba(97, 232, 162, 0.12);
+}
+
+.confirm-dialog {
+	border: 1px solid rgba(255, 127, 127, 0.34);
+	border-radius: 8px;
+	background: #111936;
+	box-shadow: 0 28px 70px rgba(2, 6, 20, 0.64);
+	outline: none;
+}
+
+.confirm-dialog-mark {
+	border-radius: 50%;
+	color: #ffdada;
+	background: rgba(255, 94, 94, 0.14);
+	border: 1px solid rgba(255, 127, 127, 0.38);
+}
+
+.confirm-dialog-mark.is-warning {
+	color: #fff0bd;
+	background: rgba(232, 184, 72, 0.14);
+	border-color: rgba(232, 184, 72, 0.38);
+}
+
+.confirm-dialog-copy p {
+	color: var(--muted);
+}
+
+.textarea {
+	color: var(--text);
+	background: rgba(255, 255, 255, 0.03);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+
+.footer-note {
+	color: var(--muted);
+}
+
+.back-link {
+	background: transparent;
+	border: none;
+	color: var(--muted);
+}
+
+.crest {
+	border-radius: 18px;
+	border: 2px solid;
+	box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.24);
+}
+
+.crest-a {
+	border-color: #32b36f;
+	background: rgba(50, 179, 111, 0.22);
+}
+
+.crest-b {
+	border-color: #d14761;
+	background: rgba(209, 71, 97, 0.22);
+}
+
+.hero-date,
+.hero-season {
+	color: var(--muted);
+}
+
+.match-team-row {
+	border-top: 1px solid var(--line);
+}
+
+.events-board {
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+
+.event-line {
+	border-top: 1px solid var(--line);
+}
+
+.event-line:first-child {
+	border-top: 0;
+}
+
+.event-minute {
+	color: var(--muted);
+	border-left: 1px solid var(--line);
+	border-right: 1px solid var(--line);
+}
+
+.admin-player-row {
+	border-bottom: 1px solid var(--line);
+}
+
+.admin-player-row:last-child {
+	border-bottom: 0;
+}
+
+.admin-player-head {
+	color: var(--muted);
+}
+
+.lineup-card {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.02);
+}
+
+.modal-backdrop {
+	background: rgba(5, 8, 20, 0.72);
+}
+
+.player-picker {
+	background: linear-gradient(180deg, rgba(16, 24, 52, 0.98), rgba(12, 18, 41, 0.98));
+	border-color: rgba(255, 255, 255, 0.2);
+}
+
+.btn-danger {
+	background: linear-gradient(180deg, #c84a61, #a4344a);
+	color: #fff;
+	border: 1px solid #a4344a;
+	border-radius: 10px;
+}
+
+.reset-password-card {
+	background: linear-gradient(180deg, rgba(18, 27, 59, 0.96), rgba(10, 16, 37, 0.98));
+}
+
+.reset-password-kicker {
+	color: rgba(151, 176, 255, 0.78);
+}
+
+.admin-reset-password-link {
+	color: #d7def8;
+}
+
+.api-sidebar,
+.api-tester {
+	background: linear-gradient(180deg, rgba(21, 30, 63, 0.98), rgba(14, 21, 47, 0.98));
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.api-group-title {
+	color: var(--muted);
+}
+
+.api-endpoint-btn {
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.1);
+	background: rgba(255, 255, 255, 0.03);
+	color: var(--text);
+}
+
+.api-endpoint-btn:hover,
+.api-endpoint-active {
+	border-color: rgba(97, 232, 162, 0.42);
+	background: rgba(97, 232, 162, 0.08);
+}
+
+.api-endpoint-path,
+.api-tester-path {
+	color: #c8d0ee;
+}
+
+.api-method-chip {
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.api-method-chip[data-method='GET'] {
+	color: #95e2ff;
+	border-color: rgba(149, 226, 255, 0.34);
+	background: rgba(149, 226, 255, 0.1);
+}
+
+.api-method-chip[data-method='POST'] {
+	color: #8ff0be;
+	border-color: rgba(143, 240, 190, 0.34);
+	background: rgba(143, 240, 190, 0.1);
+}
+
+.api-method-chip[data-method='DELETE'] {
+	color: #ff9fa7;
+	border-color: rgba(255, 159, 167, 0.34);
+	background: rgba(255, 159, 167, 0.1);
+}
+
+.api-method-chip[data-method='PUT'],
+.api-method-chip[data-method='PATCH'] {
+	color: #ffd38f;
+	border-color: rgba(255, 211, 143, 0.34);
+	background: rgba(255, 211, 143, 0.1);
+}
+
+.api-form-section {
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.api-response-card {
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: rgba(5, 9, 24, 0.44);
+}
+
+.api-response-output {
+	border-radius: 10px;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.api-index-table th,
+.api-index-table td {
+	border: 1px solid var(--line);
+}
+
+.api-index-path {
+	color: #d9dfff;
+}
+
+.api-test-link {
+	color: #9dc2ff;
+}
+
+.api-test-card {
+	background: linear-gradient(180deg, rgba(21, 30, 63, 0.98), rgba(14, 21, 47, 0.98));
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+.api-test-path-input {
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: rgba(255, 255, 255, 0.03);
+	color: var(--text);
+}
+
+.team-rep-label {
+	color: var(--muted);
+}
+
+.team-rep-value {
+	color: var(--text);
+}
+
+.team-rep-team {
+	color: var(--brand);
+}
+
+.team-rep-history-item {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.team-rep-history-meta {
+	color: var(--muted);
+}
+
+.team-rep-history-comment {
+	color: var(--text);
+}
+
+.team-rep-season-card {
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.team-rep-player-item {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.team-rep-selected-label,
+.team-rep-season-chip {
+	border-radius: 999px;
+	background: rgba(97, 232, 162, 0.12);
+	border: 1px solid rgba(97, 232, 162, 0.18);
+	color: var(--brand);
+}
+
+.team-rep-player-photo,
+.team-rep-player-photo-preview {
+	border-radius: 8px;
+	border: 1px solid rgba(255, 255, 255, 0.26);
+}
+
+.team-rep-fullscreen {
+	background: rgba(5, 10, 26, 0.92);
+}
+
+.team-rep-inline-picker {
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: rgba(255, 255, 255, 0.03);
+}
+
+.team-rep-inline-picker.compact {
+	border: 0;
+	background: transparent;
+}
+
+@media (max-width: 560px) {
+	.auth-dialog {
+		border-radius: 20px;
+	}
+}

@@ -26,11 +26,13 @@ class CompetitionHonorsServiceTest {
     @Mock CompetitionSelectionSlotRepository slots;
     @Mock CompetitionStatsService stats;
     @Mock MediaAssetService media;
+    @Mock CompetitionPodium podium;
 
     @Test
     void savesEveryTopScorerWhenGoalsAreTied() {
         Season season = mock(Season.class);
         when(season.getId()).thenReturn(1L);
+        when(season.isActive()).thenReturn(true);
         when(season.getName()).thenReturn("Сезон 2026");
         Competition competition = mock(Competition.class);
         when(competition.getId()).thenReturn(7L);
@@ -50,7 +52,7 @@ class CompetitionHonorsServiceTest {
         when(players.findById(12L)).thenReturn(Optional.of(second));
         CompetitionRosterPlayer firstRoster = roster(first, team);
         CompetitionRosterPlayer secondRoster = roster(second, team);
-        when(competitionRoster.findAllActiveDetailedByCompetitionId(7L)).thenReturn(List.of(firstRoster, secondRoster));
+        when(competitionRoster.findHonorsCandidates(7L)).thenReturn(List.of(firstRoster, secondRoster));
         when(competitionTeams.findAllDetailedByCompetitionId(7L)).thenReturn(List.of());
         when(awards.findAllByCompetition_IdOrderBySortOrderAscIdAsc(7L)).thenReturn(List.of());
         when(slots.findAllByCompetition_IdOrderBySortOrderAscIdAsc(7L)).thenReturn(List.of());
@@ -71,8 +73,30 @@ class CompetitionHonorsServiceTest {
         verify(competition).setHonorsFormation("1-2-1");
     }
 
+    @Test void leagueWithoutPlayoffsUsesFinalTableOnlyAfterCompletion() {
+        var table = mock(SeasonStandingsRowRepository.class);
+        var resolver = new CompetitionPodium(table, null, null);
+        var season = new Season();
+        var league = new Competition();
+        league.setType(CompetitionType.CHAMPIONSHIP);
+        league.setSeason(season);
+        assertThat(resolver.resolve(league)).isEmpty();
+        league.setStatus("FINISHED");
+        var rows = new java.util.ArrayList<SeasonStandingsRow>();
+        for (int i = 0; i < 4; i++) {
+            var row = new SeasonStandingsRow();
+            row.setPosition(i + 1);
+            row.setMatchesPlayed(3);
+            row.setTeam(new Team());
+            rows.add(row);
+        }
+        when(table.findAllDetailedBySeasonId(null)).thenReturn(rows);
+        assertThat(resolver.resolve(league)).extracting(CompetitionPodium.Place::team)
+            .containsExactly(rows.get(0).getTeam(), rows.get(1).getTeam(), rows.get(2).getTeam());
+    }
+
     private CompetitionHonorsService service() {
-        return new CompetitionHonorsService(competitions, competitionTeams, competitionRoster, seasonPlayers, players, teams, awards, slots, stats, media);
+        return new CompetitionHonorsService(competitions, competitionTeams, competitionRoster, seasonPlayers, players, teams, awards, slots, stats, media, podium);
     }
 
     private Player player(Long id, String name) {

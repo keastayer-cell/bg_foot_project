@@ -77,7 +77,7 @@ import PublicCatalogHeader from '../components/PublicCatalogHeader.vue'
 import CompetitionContextPicker from '../components/CompetitionContextPicker.vue'
 import { useAuth } from '../store/auth'
 import { createCatalogApi } from '../api/catalog'
-import { useCompetitionContext } from '../store/competitionContext'
+import { publicSeasons, useCompetitionContext } from '../store/competitionContext'
 
 const { optionalAuthApiRequest } = useAuth()
 const catalogApi = createCatalogApi(optionalAuthApiRequest)
@@ -115,10 +115,12 @@ async function loadSeasons() {
 
   try {
     const payload = await catalogApi.getSeasons(1)
-    seasons.value = Array.isArray(payload)
-      ? payload.filter((item) => String(item?.status || '') === 'ACTIVE')
-      : []
+    seasons.value = publicSeasons(payload)
+    const previousId = selectedSeasonId.value
     selectAvailable(seasons.value)
+    if (previousId && selectedSeasonId.value === previousId) {
+      await loadSeasonDataPage(previousId, 0)
+    }
   } catch (error) {
     seasons.value = []
     pageError.value = error.message || 'Не удалось загрузить список сезонов.'

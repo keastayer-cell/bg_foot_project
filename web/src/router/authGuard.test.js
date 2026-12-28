@@ -78,6 +78,14 @@ describe('requireRouteAccess', () => {
     })).resolves.toBe('/')
   })
 
+  it.each([true, false])('opens the public transfer season for followers without club access (%s)', async loggedIn => {
+    auth.isAuthenticated.value = loggedIn
+    await expect(requireRouteAccess({
+      name: 'team-rep-transfers', query: { season: '12' },
+      meta: { requiresAuth: true, requiresTransferManager: true },
+    })).resolves.toEqual({ name: 'transfers', query: { season: '12' } })
+  })
+
   it('requires application permission for a team representative transfer route', async () => {
     auth.isAuthenticated.value = true
     auth.hasRole.mockImplementation((role) => role === 'TEAM_REP')

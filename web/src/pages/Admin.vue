@@ -93,11 +93,9 @@
           :has-users="Boolean(roleUsersList.length)"
           :found-user="rolesFoundUser"
           :password-reset-result="passwordResetResult"
-          :password-reset-link="absolutePasswordResetLink"
           :format-date-time="formatDateTime"
           @assign-role="assignRoleToFound"
           @confirm-replace="confirmReplaceRole"
-          @copy-reset-link="copyPasswordResetLink"
           @find="findUserForRoles"
           @remove-role="removeRoleFromFound"
           @reset-password="resetPasswordForFoundUser"
@@ -241,11 +239,9 @@ const {
   successMessage: messageOk,
 })
 const {
-  absolutePasswordResetLink,
   assignRoleCode,
   assignRoleToFound,
   confirmReplaceRole: confirmReplaceRoleNow,
-  copyPasswordResetLink,
   filteredRepresentativeUsersForSelect,
   filteredUsersForSelect,
   findRepresentative,
@@ -604,11 +600,11 @@ const selectedSeasonEditItem = computed(() => {
 
 const seasonCompletionActionLabel = computed(() => {
   if (!selectedSeasonEditItem.value) {
-    return 'Завершить сезон'
+    return 'Завершить чемпионат'
   }
   return selectedSeasonEditItem.value.playoffEnabled
     ? 'Завершить регулярную часть и сформировать плей-офф'
-    : 'Завершить сезон'
+    : 'Завершить чемпионат'
 })
 
 const dashboardCompetitionContext = ref({ seasonId: '', competitionId: '' })
@@ -1031,6 +1027,19 @@ async function saveEditSeason() {
   }
 
   try {
+    if (seasonForm.status === 'CLOSED') {
+      if (seasonTeamsChanged()) {
+        messageError.value = 'Сохраните изменения участников до закрытия сезона.'
+        return
+      }
+      const accepted = await confirmAction({
+        title: 'Закрыть сезон?',
+        message: `«${seasonForm.name}» останется в архиве. Открыть сезон заново или изменить результаты будет невозможно.`,
+        confirmLabel: 'Закрыть сезон',
+        tone: 'warning',
+      })
+      if (!accepted) return
+    }
     await adminSeasonsApi.update(editingSeasonId.value, buildSeasonPayload())
 
     if (seasonTeamsChanged()) {
@@ -1054,11 +1063,11 @@ async function completeRegularSeason() {
   }
 
   const accepted = await confirmAction({
-    title: selectedSeasonEditItem.value?.playoffEnabled ? 'Завершить регулярный этап?' : 'Завершить сезон?',
+    title: selectedSeasonEditItem.value?.playoffEnabled ? 'Завершить регулярный этап?' : 'Завершить чемпионат?',
     message: selectedSeasonEditItem.value?.playoffEnabled
       ? 'Таблица будет зафиксирована, после чего система сформирует сетку плей-офф.'
-      : 'Сезон будет переведен в завершенное состояние.',
-    confirmLabel: selectedSeasonEditItem.value?.playoffEnabled ? 'Сформировать плей-офф' : 'Завершить сезон',
+      : 'Чемпионат завершится. Сезон останется активным для Кубков.',
+    confirmLabel: selectedSeasonEditItem.value?.playoffEnabled ? 'Сформировать плей-офф' : 'Завершить чемпионат',
     tone: 'warning',
   })
   if (!accepted) return
@@ -1078,7 +1087,7 @@ async function completeRegularSeason() {
     }
     messageOk.value = updatedSeason?.playoffEnabled
       ? 'Регулярный этап завершен, сетка плей-офф сформирована.'
-      : 'Сезон завершен.'
+      : 'Чемпионат завершён. Сезон остаётся активным.'
   } catch (error) {
     showSeasonOperationError(error.message || 'Не удалось завершить регулярный этап сезона.')
   } finally {

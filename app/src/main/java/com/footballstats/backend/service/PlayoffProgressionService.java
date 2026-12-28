@@ -43,7 +43,15 @@ public class PlayoffProgressionService {
     private Draw lock(Long seasonId) {
         var bracket = brackets.lockBySeasonId(seasonId)
             .orElseThrow(() -> new IllegalArgumentException("Сетка плей-офф ещё не сформирована."));
-        return new Draw(bracket, ties.findAllDetailedBySeasonId(seasonId), links.findAllDetailedBySeasonId(seasonId));
+        var fixtures = links.findAllDetailedBySeasonId(seasonId);
+        // Free slots left by games cancelled before unbinding was introduced.
+        var cancelled = fixtures.stream().filter(link -> link.getMatch().getScheduleStatus() == MatchScheduleStatus.CANCELLED).toList();
+        if (!cancelled.isEmpty()) {
+            links.deleteAll(cancelled);
+            links.flush();
+            fixtures.removeAll(cancelled);
+        }
+        return new Draw(bracket, ties.findAllDetailedBySeasonId(seasonId), fixtures);
     }
 
     private boolean belongs(SeasonPlayoffTie tie, TourMatch match) {
@@ -74,7 +82,7 @@ public class PlayoffProgressionService {
         var tie = attach(draw, match);
         if (tie.getLegCount() > 1 && draw.legs(tie).size() < tie.getLegCount()) {
             for (var other : matches.findAllActiveDetailedBySeasonId(draw.bracket().getSeason().getId())) {
-                if (playoff(other) && belongs(tie, other)) attach(draw, other);
+                if (other.getScheduleStatus() != MatchScheduleStatus.CANCELLED && playoff(other) && belongs(tie, other)) attach(draw, other);
             }
         }
         return tie;
@@ -119,6 +127,7 @@ public class PlayoffProgressionService {
 
     public void penalties(Long seasonId, Long tieId, Integer home, Integer away) {
         var draw = lock(seasonId);
+        draw.bracket().getSeason().requireEditable();
         var tie = draw.ties().stream().filter(t -> t.getId().equals(tieId)).findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пара плей-офф не найдена."));
         if (!"AWAITING_PENALTIES".equals(tie.getStatus()) || tie.getAggregateHomeScore() == null
@@ -175,7 +184,7 @@ public class PlayoffProgressionService {
             if (!home && !away) continue;
             if (!draw.legs(next).isEmpty() || next.getWinnerTeam() != null ||
                     (winner == null && matches.findAllActiveDetailedBySeasonId(draw.bracket().getSeason().getId())
-                        .stream().anyMatch(game -> playoff(game) && belongs(next, game)))) {
+                        .stream().anyMatch(game -> game.getScheduleStatus() != MatchScheduleStatus.CANCELLED && playoff(game) && belongs(next, game)))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Уже назначен следующий матч. Сначала проверьте и снимите его с расписания.");
             }

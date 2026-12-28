@@ -29,30 +29,30 @@ colors:
   register-band-muted: "#f0d9de"
 typography:
   tribune-score:
-    fontFamily: "Oswald Preview, Golos Preview, sans-serif"
+    fontFamily: "Oswald, Golos Text, sans-serif"
     fontSize: "2.25rem"
     fontWeight: 600
     lineHeight: 1.2
   body:
-    fontFamily: "Golos Preview, Arial, sans-serif"
+    fontFamily: "Golos Text, Arial, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
   title:
-    fontFamily: "Golos Preview, Arial, sans-serif"
+    fontFamily: "Golos Text, Arial, sans-serif"
     fontSize: "1.125rem"
     fontWeight: 700
     letterSpacing: "-0.015em"
   table-body:
-    fontFamily: "Golos Preview, Arial, sans-serif"
+    fontFamily: "Golos Text, Arial, sans-serif"
     fontSize: "0.875rem"
     lineHeight: 1.35
   label:
-    fontFamily: "Golos Preview, Arial, sans-serif"
+    fontFamily: "Golos Text, Arial, sans-serif"
     fontSize: "0.75rem"
     lineHeight: 1.5
   protocol-score:
-    fontFamily: "Golos Preview, Arial, sans-serif"
+    fontFamily: "Golos Text, Arial, sans-serif"
     fontSize: "2rem"
     fontWeight: 550
     lineHeight: 1.15
@@ -100,7 +100,7 @@ components:
 - Плотные спортивные данные и табличные цифры.
 - Четыре композиции используют общие данные и спортивные правила.
 
-Источник токенов и поведения: `web/src/tribune/base.css`, `LeagueLayout.vue`, `SportsLayout.vue`, `LeagueHeader.vue`, `Standings.vue`, `Matches.vue`; продуктовые ограничения — `PRODUCT.md`; локальное направление — `.impeccable/surfaces/web-src-design-preview-tourspreview-vue.md`. Проверенные изображения: `output/impeccable/ship-{1,2,3}-{desktop,mobile,tablet,landscape}.png`; итоговый review — `output/impeccable/finish-review.md`. Исходный raster-актив: `web/src/assets/Screenshot at Apr 28 20-18-16.png` — существующая эмблема, повторно использована без изменений; это не сгенерированный актив и не новая эмблема. Самостоятельно размещённый шрифт: `web/src/tribune/assets/GolosText.ttf`, лицензия рядом в `OFL.txt`. Снимки — рендер кода; утверждённого image comp нет.
+Источник токенов и поведения — `web/src/tribune/tokens.css`, `desktop.css`, `base.css`, `LeagueLayout.vue`, `SportsLayout.vue`, `LeagueHeader.vue`, `Standings.vue`, `MatchDays.vue`; продуктовые ограничения — `PRODUCT.md`; локальное направление — `.impeccable/surfaces/web-src-design-preview-tourspreview-vue.md`. Проверенные изображения: `output/impeccable/ship-{1,2,3}-{desktop,mobile,tablet,landscape}.png`; итоговый review — `output/impeccable/finish-review.md`. Исходный raster-актив: `web/src/assets/Screenshot at Apr 28 20-18-16.png` — существующая эмблема, повторно использована без изменений; это не сгенерированный актив и не новая эмблема. Самостоятельно размещённый шрифт: `web/src/tribune/assets/GolosText.ttf`, лицензия рядом в `OFL.txt`. Снимки — рендер кода; утверждённого image comp нет.
 
 ## «Трибуна» · variant=4
 
@@ -162,7 +162,7 @@ components:
 
 ## Typography
 
-**Display Font / Body Font:** Golos Text, зарегистрированный локально под именем `Golos Preview`, с Arial и sans-serif в резерве. Отдельной декоративной display-гарнитуры нет.
+**Шрифты.** Для интерфейса используется Golos Text, для счёта, мест и заголовков «Трибуны» — Oswald. Обе гарнитуры загружаются локально в формате WOFF2.
 
 Иерархия строится на одном кириллическом семействе: уверенные названия, более крупный счёт и компактный контекст. Размеры frontmatter описывают повторяемые роли на широком экране, а не запрет адаптивных изменений.
 

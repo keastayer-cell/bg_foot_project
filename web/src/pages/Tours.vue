@@ -156,7 +156,7 @@ import { useSeasonPlayoff } from '../composables/useSeasonPlayoff'
 import { useAuth } from '../store/auth'
 import { createCatalogApi } from '../api/catalog'
 import { createCompetitionsApi } from '../api/competitions'
-import { useCompetitionContext } from '../store/competitionContext'
+import { publicSeasons, useCompetitionContext } from '../store/competitionContext'
 
 const { optionalAuthApiRequest } = useAuth()
 const catalogApi = createCatalogApi(optionalAuthApiRequest)
@@ -303,9 +303,7 @@ async function loadSeasons() {
 
   try {
     const payload = await catalogApi.getSeasons(1)
-    seasons.value = Array.isArray(payload)
-      ? payload.filter((item) => String(item?.status || '') === 'ACTIVE')
-      : []
+    seasons.value = publicSeasons(payload)
     if (seasons.value.length) {
       const requestedSeason = seasons.value.find(
         (season) => String(season.id) === requestedSeasonId,

@@ -81,17 +81,27 @@
               <div class="competition-section-head"><span class="competition-section-index">03</span><h5>Плей-офф</h5></div>
               <div class="competition-settings-row">
                 <label class="competition-switch">
-                  <input v-model="championshipForm.playoffEnabled" type="checkbox" />
+                  <input v-model="championshipForm.playoffEnabled" :disabled="selectedSeason?.playoffDrawn" type="checkbox" />
                   <span><strong>Плей-офф после чемпионата</strong><small>Формируется после завершения регулярного этапа</small></span>
                 </label>
                 <label v-if="championshipForm.playoffEnabled" class="competition-field competition-inline-field">Команд в плей-офф
-                  <select v-model.number="championshipForm.playoffTeamCount"><option :value="4">4</option><option :value="8">8</option><option :value="16">16</option></select>
+                  <select v-model.number="championshipForm.playoffTeamCount" :disabled="selectedSeason?.playoffDrawn"><option :value="4">4</option><option :value="8">8</option><option :value="16">16</option></select>
                 </label>
                 <label v-if="championshipForm.playoffEnabled" class="competition-switch competition-switch-compact">
-                  <input v-model="championshipForm.thirdPlaceEnabled" type="checkbox" />
+                  <input v-model="championshipForm.thirdPlaceEnabled" :disabled="selectedSeason?.playoffDrawn" type="checkbox" />
                   <span><strong>Матч за третье место</strong></span>
                 </label>
               </div>
+              <div v-if="championshipForm.playoffEnabled" class="competition-fields competition-fields-3 competition-dependent-fields playoff-legs-settings">
+                <label v-for="round in playoffRounds" :key="round.key" class="competition-field">
+                  {{ round.name }}
+                  <select v-model.number="championshipForm.playoffLegs[round.key]" :disabled="selectedSeason?.playoffDrawn">
+                    <option :value="1">1 матч</option>
+                    <option :value="2">2 матча</option>
+                  </select>
+                </label>
+              </div>
+              <p v-if="selectedSeason?.playoffDrawn" class="muted-text">Сетка сформирована. Формат плей-офф зафиксирован.</p>
             </section>
 
             <section class="competition-form-section">
@@ -175,14 +185,15 @@
                 <label class="competition-field">Матчей в финале
                   <select v-model.number="form.finalLegs"><option :value="1">1 матч</option><option :value="2">2 матча</option></select>
                 </label>
-                <label v-if="form.thirdPlaceEnabled" class="competition-field">Матчей за третье место
+                <label v-if="form.thirdPlaceEnabled && form.teamIds.length >= 4" class="competition-field">Матчей за третье место
                   <select v-model.number="form.thirdPlaceLegs"><option :value="1">1 матч</option><option :value="2">2 матча</option></select>
                 </label>
               </div>
               <div class="competition-switch-grid">
-                <label class="competition-switch competition-switch-compact"><input v-model="form.thirdPlaceEnabled" type="checkbox" /><span><strong>Матч за третье место</strong></span></label>
+                <span v-if="form.teamIds.length === 3" class="muted-text">Бронза проигравшему полуфинала без матча</span>
+                <label v-else-if="form.teamIds.length >= 4" class="competition-switch competition-switch-compact"><input v-model="form.thirdPlaceEnabled" type="checkbox" /><span><strong>Матч за третье место</strong></span></label>
                 <label class="competition-switch competition-switch-compact"><input v-model="form.extraTimeEnabled" type="checkbox" /><span><strong>Дополнительное время</strong></span></label>
-                <label class="competition-switch competition-switch-compact"><input v-model="form.penaltiesEnabled" type="checkbox" /><span><strong>Серия пенальти</strong></span></label>
+                <label class="competition-switch competition-switch-compact"><input v-model="form.penaltiesEnabled" type="checkbox" /><span><strong>Серия пенальти</strong><small>Обязательна для утверждения сетки</small></span></label>
               </div>
               <div v-if="form.extraTimeEnabled" class="competition-fields competition-fields-3 competition-dependent-fields">
                 <label class="competition-field">Минут дополнительного времени<input v-model.number="form.extraTimeMinutes" type="number" min="1" max="60" /></label>
@@ -291,10 +302,20 @@ const emptyForm = () => ({ name: '', rosterMode: 'SEASON_SHARED', maxRosterSize:
   extraTimeMinutes: 30, penaltiesEnabled: true, yellowCardsForSuspension: 0, yellowSuspensionMatches: 1,
   redSuspensionMatches: 1, teamIds: [] })
 const form = reactive(emptyForm())
-const championshipForm = reactive({ name: 'Чемпионат', roundsCount: 1, playersOnField: 11, maxRosterSize: null,
+const defaultLegs = { roundOf16: 1, quarterfinal: 1, semifinal: 1, finalLegs: 1, thirdPlace: 1 }
+const championshipForm = reactive({ playoffLegs: { ...defaultLegs }, name: 'Чемпионат', roundsCount: 1, playersOnField: 11, maxRosterSize: null,
   applicationDeadline: '', transferWindowStartDate: '', transferWindowEndDate: '', playoffEnabled: false,
   playoffTeamCount: 4, thirdPlaceEnabled: false, yellowCardsForSuspension: 0, redCardsForSuspension: 1,
   yellowSuspensionMatches: 1, rankingRules: ['GOAL_DIFFERENCE', 'GOALS_FOR'] })
+
+const playoffRounds = computed(() => [
+  { key: 'roundOf16', name: '1/8 финала', teams: 16 },
+  { key: 'quarterfinal', name: 'Четвертьфинал', teams: 8 },
+  { key: 'semifinal', name: 'Полуфинал', teams: 4 },
+  { key: 'finalLegs', name: 'Финал', teams: 2 },
+  { key: 'thirdPlace', name: 'За третье место', teams: 4 },
+].filter(round => championshipForm.playoffTeamCount >= round.teams
+  && (round.key !== 'thirdPlace' || championshipForm.thirdPlaceEnabled)))
 
 const selectedCup = computed(() => competitions.value.find((item) => item.type === 'CUP' && String(item.id) === selectedId.value) || null)
 const selectedChampionship = computed(() => competitions.value.find((item) => item.type === 'CHAMPIONSHIP' && String(item.id) === selectedId.value) || null)
@@ -341,7 +362,7 @@ function fillChampionshipForm(item = null) {
   const rankingRules = Array.isArray(season.rankingRules)
     ? season.rankingRules.filter((rule) => rule !== 'POINTS' && rule !== 'ALPHABETICAL')
     : ['GOAL_DIFFERENCE', 'GOALS_FOR']
-  Object.assign(championshipForm, { name: item?.name || 'Чемпионат', roundsCount: Number(season.roundsCount || 1),
+  Object.assign(championshipForm, { playoffLegs: { ...defaultLegs, ...season.playoffLegs }, name: item?.name || 'Чемпионат', roundsCount: Number(season.roundsCount || 1),
     playersOnField: Number(season.playersOnField || 11), maxRosterSize: season.maxRosterSize || null,
     applicationDeadline: season.applicationDeadline || '', transferWindowStartDate: season.transferWindowStartDate || '',
     transferWindowEndDate: season.transferWindowEndDate || '', playoffEnabled: Boolean(season.playoffEnabled),
@@ -409,6 +430,7 @@ async function saveChampionship() {
     const updatedSeason = await props.request(`/api/seasons/${encodeURIComponent(seasonId.value)}`, { method: 'PUT', body: JSON.stringify({
       name: season.name, status: season.status || 'DRAFT', roundsCount: Number(championshipForm.roundsCount),
       playoffEnabled: Boolean(championshipForm.playoffEnabled), playoffTeamCount: championshipForm.playoffEnabled ? Number(championshipForm.playoffTeamCount) : null,
+      playoffLegs: championshipForm.playoffLegs,
       thirdPlaceEnabled: championshipForm.playoffEnabled ? Boolean(championshipForm.thirdPlaceEnabled) : false,
       applicationDeadline: championshipForm.applicationDeadline || null, maxRosterSize: championshipForm.maxRosterSize || null,
       playersOnField: Number(championshipForm.playersOnField), transferWindowStartDate: championshipForm.transferWindowStartDate || null,

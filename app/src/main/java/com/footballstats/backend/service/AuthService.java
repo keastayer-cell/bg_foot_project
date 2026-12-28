@@ -103,6 +103,7 @@ public class AuthService {
         return new AuthResponse(token, 0L, "guest@football.local", guestName, List.of(RoleCode.GUEST.name()), false);
     }
 
+    @Transactional
     public AuthResponse changePassword(AppUserPrincipal principal, ChangePasswordRequest request) {
         if (principal == null || principal.getUserId() == null || principal.getUserId() <= 0) {
             throw new IllegalArgumentException("Смена пароля для гостя недоступна.");
@@ -119,6 +120,7 @@ public class AuthService {
             throw new IllegalArgumentException("Новый пароль должен отличаться от текущего.");
         }
 
+        clearPasswordResetState(user);
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setMustChangePassword(false);
         user.setTokenVersion(nextTokenVersion(user));
@@ -132,6 +134,13 @@ public class AuthService {
     public UserAccessResponse updateProfile(AppUserPrincipal principal, UpdateAccountRequest request) {
         AppUser user = requireRegisteredUser(principal);
         String email = normalizeEmail(request.email());
+        if (!email.equalsIgnoreCase(user.getEmail())) {
+            if (request.currentPassword() == null || request.currentPassword().isBlank()
+                    || !passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Для смены email укажите верный текущий пароль.");
+            }
+            clearPasswordResetState(user);
+        }
         if (appUserRepository.existsByEmailIgnoreCaseAndIdNot(email, user.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Пользователь с таким email уже существует.");
         }
@@ -148,6 +157,7 @@ public class AuthService {
         appUserRepository.save(user);
     }
 
+    @Transactional
     public PasswordResetResponse resetUserPasswordByAdmin(Long actorUserId, Long targetUserId) {
         AppUser targetUser = appUserRepository.findById(targetUserId)
             .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден."));
@@ -167,7 +177,7 @@ public class AuthService {
         String resetLink = buildPublicResetLink(resetPath);
         notificationEventService.enqueuePasswordResetRequested(saved, resetLink, expiresAt);
 
-        return new PasswordResetResponse(saved.getId(), saved.getEmail(), resetPath, expiresAt);
+        return new PasswordResetResponse(saved.getId(), saved.getEmail(), expiresAt);
     }
 
     @Transactional
@@ -185,6 +195,7 @@ public class AuthService {
         });
     }
 
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public void completePasswordReset(String rawToken, String newPassword) {
         if (!StringUtils.hasText(rawToken)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Токен сброса пароля отсутствует.");
@@ -219,6 +230,8 @@ public class AuthService {
         boolean isGuest = userId == null || userId <= 0;
         Integer tokenVersion = readTokenVersion(claims.get("ver"));
         List<String> roles = isGuest ? readRolesFromClaims(claims) : accessControlService.getRoleCodes(userId);
+        String email = claims.getSubject();
+        String name = String.valueOf(claims.get("name"));
         boolean mustChangePassword = false;
 
         if (!isGuest) {
@@ -227,14 +240,16 @@ public class AuthService {
             if (!Integer.valueOf(user.getTokenVersion() == null ? 0 : user.getTokenVersion()).equals(tokenVersion)) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Сессия устарела. Войдите снова.");
             }
+            email = user.getEmail();
+            name = user.getName();
             mustChangePassword = user.isMustChangePassword();
         }
 
         return new UserResponse(
             isGuest ? 0L : userId,
             isGuest,
-            claims.getSubject(),
-            String.valueOf(claims.get("name")),
+            email,
+            name,
             roles,
             mustChangePassword
         );

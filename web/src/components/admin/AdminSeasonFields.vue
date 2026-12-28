@@ -8,8 +8,8 @@
       Статус сезона
       <select v-model="form.status">
         <option value="ACTIVE">Активный</option>
-        <option value="DRAFT">Черновик</option>
-        <option value="CLOSED">Закрыт</option>
+        <option v-if="currentStatus !== 'ACTIVE'" value="DRAFT">Черновик</option>
+        <option v-if="currentStatus === 'ACTIVE'" value="CLOSED">Закрыт</option>
       </select>
     </label>
     <p class="muted-text admin-season-field-wide">Формат, заявки, трансферы и дисциплина задаются отдельно внутри чемпионата или Кубка.</p>
@@ -19,6 +19,7 @@
 <script setup>
 defineProps({
   form: { type: Object, required: true },
+  currentStatus: { type: String, default: null },
   isCreate: { type: Boolean, default: false },
   playoffTeamOptions: { type: Array, required: true },
 })

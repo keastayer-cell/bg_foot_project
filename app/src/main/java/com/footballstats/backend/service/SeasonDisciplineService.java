@@ -23,6 +23,9 @@ import java.util.Map;
 
 @Service
 public class SeasonDisciplineService {
+    static final java.util.Comparator<TourMatch> KICKOFF_ORDER = java.util.Comparator
+        .comparing((TourMatch match) -> match.getKickoffAt().toInstant()).thenComparing(TourMatch::getId);
+
 
     private final SeasonRepository seasonRepository;
     private final SeasonStandingsConfigRepository seasonStandingsConfigRepository;
@@ -62,7 +65,7 @@ public class SeasonDisciplineService {
         }
 
         Map<Long, TeamDisciplineState> stateByPlayerId = new LinkedHashMap<>();
-        for (TourMatch match : matches) {
+        for (TourMatch match : matches.stream().sorted(KICKOFF_ORDER).toList()) {
             Map<Long, PlayerMatchDiscipline> suspendedForCurrentMatch = buildSuspendedMap(match, stateByPlayerId, config, season);
             if (match.getId().equals(matchId)) {
                 Long competitionId = match.getTour().getCompetition() == null ? null : match.getTour().getCompetition().getId();
@@ -126,7 +129,8 @@ public class SeasonDisciplineService {
         SeasonStandingsConfig config
     ) {
         MatchProtocol protocol = match.getProtocol();
-        if (protocol == null || protocol.getStatus() != MatchProtocolStatus.VERIFIED) {
+        if (match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
+            || protocol == null || protocol.getStatus() != MatchProtocolStatus.VERIFIED) {
             return;
         }
 

@@ -32,6 +32,7 @@ spring:
           writetimeout: ${MAILER_SMTP_WRITE_TIMEOUT_MS:10000}
 
 server:
+  address: ${MAILER_BIND_ADDRESS:127.0.0.1}
   port: ${MAILER_PORT:8090}
 
 management:
@@ -50,7 +51,7 @@ management:
           include: readinessState,db,mailerQueue
 
 mailer:
-  poll-interval-ms: ${MAILER_POLL_INTERVAL_MS:600000}
+  poll-interval-ms: ${MAILER_POLL_INTERVAL_MS:5000}
   batch-size: ${MAILER_BATCH_SIZE:20}
   retry-limit: ${MAILER_RETRY_LIMIT:5}
   retry-delay-seconds: ${MAILER_RETRY_DELAY_SECONDS:60}

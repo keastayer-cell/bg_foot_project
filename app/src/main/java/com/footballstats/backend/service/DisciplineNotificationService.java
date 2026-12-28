@@ -88,7 +88,10 @@ public class DisciplineNotificationService {
         boolean redResetsYellowCycle
     ) {
         Map<Long, Integer> yellowCycles = new LinkedHashMap<>();
-        for (TourMatch match : matches) {
+        for (TourMatch match : matches.stream().sorted(SeasonDisciplineService.KICKOFF_ORDER).toList()) {
+            if (!match.isActive() || !match.getTour().isActive()
+                || match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
+                || match.getProtocol() == null || match.getProtocol().getStatus() != MatchProtocolStatus.VERIFIED) continue;
             Map<Long, CardTotals> cards = summarize(eventsByMatch.getOrDefault(match.getId(), List.of()));
             if (match.getId().equals(currentMatch.getId())) {
                 return suspensionsFromCurrent(
@@ -96,7 +99,6 @@ public class DisciplineNotificationService {
                     redSuspensionMatches, redResetsYellowCycle
                 );
             }
-            if (match.getProtocol() == null || match.getProtocol().getStatus() != MatchProtocolStatus.VERIFIED) continue;
             applyPrevious(cards, yellowCycles, yellowThreshold, redResetsYellowCycle);
         }
         return List.of();

@@ -23,12 +23,13 @@ public class CompetitionHonorsService {
     private final CompetitionSelectionSlotRepository slots;
     private final CompetitionStatsService stats;
     private final MediaAssetService media;
+    private final CompetitionPodium podium;
 
     public CompetitionHonorsService(
         CompetitionRepository competitions, CompetitionTeamRepository competitionTeams,
         CompetitionRosterPlayerRepository competitionRoster, SeasonPlayerRepository seasonPlayers,
         PlayerRepository players, TeamRepository teams, CompetitionAwardRepository awards,
-        CompetitionSelectionSlotRepository slots, CompetitionStatsService stats, MediaAssetService media
+        CompetitionSelectionSlotRepository slots, CompetitionStatsService stats, MediaAssetService media, CompetitionPodium podium
     ) {
         this.competitions = competitions;
         this.competitionTeams = competitionTeams;
@@ -40,6 +41,7 @@ public class CompetitionHonorsService {
         this.slots = slots;
         this.stats = stats;
         this.media = media;
+        this.podium = podium;
     }
 
     @Transactional(readOnly = true)
@@ -51,18 +53,35 @@ public class CompetitionHonorsService {
     @Transactional
     public EditorData save(Long seasonId, Long competitionId, HonorsUpdate update) {
         Competition competition = requireCompetition(seasonId, competitionId);
+        String formation = normalize(update.formation(), defaultFormation(competition.getPlayersOnField()));
+        validateSelection(update, competition.getPlayersOnField(), formation);
+        var places = podium.resolve(competition);
         awards.deleteAllByCompetition_Id(competitionId);
         slots.deleteAllByCompetition_Id(competitionId);
         awards.flush();
         slots.flush();
 
-        int fallbackSort = 10;
+        var candidates = candidateMap(competition);
+        for (var place : places) {
+            var award = new CompetitionAward();
+            award.setCompetition(competition);
+            award.setTeam(place.team());
+            award.setAwardCode(place.code());
+            award.setTitle(place.title());
+            award.setSortOrder(place.order());
+            award.setWinnerType("TEAM");
+            award.setWinnerNameSnapshot(place.team().getName());
+            awards.save(award);
+        }
+        int fallbackSort = 40;
         for (AwardInput input : update.awards() == null ? List.<AwardInput>of() : update.awards()) {
-            if (input == null || input.title() == null || input.title().isBlank() || TOP_SCORER.equals(input.code())) continue;
-            saveManualAward(competition, input, fallbackSort);
+            if (input == null || input.title() == null || input.title().isBlank()) continue;
+            String code = normalize(input.code(), "").toUpperCase(Locale.ROOT);
+            if (TOP_SCORER.equals(code) || CompetitionPodium.CODES.contains(code)) continue;
+            saveManualAward(competition, input, fallbackSort, candidates);
             fallbackSort += 10;
         }
-        appendTopScorers(competition);
+        appendTopScorers(competition, candidates);
 
         int slotSort = 10;
         Set<Long> selectedPlayers = new HashSet<>();
@@ -70,8 +89,8 @@ public class CompetitionHonorsService {
             if (input == null || input.playerId() == null) continue;
             if (!selectedPlayers.add(input.playerId())) throw new IllegalArgumentException("Игрок не может занимать две позиции в символической сборной.");
             Player player = players.findById(input.playerId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден."));
-            CandidateData candidate = candidateMap(competition).get(player.getId());
-            if (candidate == null) throw new IllegalArgumentException("Игрок не участвовал в выбранном соревновании.");
+            CandidateData candidate = candidates.get(player.getId());
+            if (candidate == null) throw new IllegalArgumentException("Игрока нет в заявке выбранного соревнования.");
             CompetitionSelectionSlot slot = new CompetitionSelectionSlot();
             slot.setCompetition(competition);
             slot.setPlayer(player);
@@ -88,7 +107,7 @@ public class CompetitionHonorsService {
             slotSort += 10;
         }
 
-        competition.setHonorsFormation(normalize(update.formation(), defaultFormation(competition.getPlayersOnField())));
+        competition.setHonorsFormation(formation);
         competition.setHonorsPublished(update.published());
         competition.setHonorsUpdatedAt(OffsetDateTime.now());
         competition.setUpdatedAt(OffsetDateTime.now());
@@ -101,7 +120,7 @@ public class CompetitionHonorsService {
         return competitions.findAllPublishedHonors().stream().map(this::toHallEntry).toList();
     }
 
-    private void saveManualAward(Competition competition, AwardInput input, int fallbackSort) {
+    private void saveManualAward(Competition competition, AwardInput input, int fallbackSort, Map<Long, CandidateData> candidates) {
         if (input.winnerId() == null) {
             throw new IllegalArgumentException("Для награды нужно выбрать победителя.");
         }
@@ -118,8 +137,8 @@ public class CompetitionHonorsService {
             award.setTeam(team);
             award.setWinnerNameSnapshot(team.getName());
         } else {
-            CandidateData candidate = candidateMap(competition).get(input.winnerId());
-            if (candidate == null) throw new IllegalArgumentException("Игрок не участвовал в выбранном соревновании.");
+            CandidateData candidate = candidates.get(input.winnerId());
+            if (candidate == null) throw new IllegalArgumentException("Игрока нет в заявке выбранного соревнования.");
             Player player = players.findById(input.winnerId()).orElseThrow();
             award.setPlayer(player);
             award.setTeam(teams.findById(candidate.teamId()).orElseThrow());
@@ -129,9 +148,8 @@ public class CompetitionHonorsService {
         awards.save(award);
     }
 
-    private void appendTopScorers(Competition competition) {
+    private void appendTopScorers(Competition competition, Map<Long, CandidateData> candidates) {
         List<CompetitionStatsService.PlayerStats> rows = stats.playerStats(competition.getId());
-        Map<Long, CandidateData> candidates = candidateMap(competition);
         int max = rows.stream().mapToInt(CompetitionStatsService.PlayerStats::goals).max().orElse(0);
         if (max <= 0) return;
         int order = 80;
@@ -162,8 +180,20 @@ public class CompetitionHonorsService {
             competition.getId(), competition.getSeason().getId(), competition.getSeason().getName(), competition.getName(),
             competition.getType().name(), competition.getPlayersOnField(), competition.isHonorsPublished(),
             normalize(competition.getHonorsFormation(), defaultFormation(competition.getPlayersOnField())),
-            awardData(competition.getId()), slotData(competition.getId()), teamData, candidates
+            editorAwards(competition), slotData(competition.getId()), teamData, candidates
         );
+    }
+
+    private List<AwardData> editorAwards(Competition competition) {
+        var result = new ArrayList<AwardData>();
+        for (var place : podium.resolve(competition)) {
+            result.add(new AwardData(null, place.code(), place.title(), "TEAM", null, place.team().getId(),
+                place.team().getName(), null, null, null, place.order(), null));
+        }
+        for (var award : awardData(competition.getId())) {
+            if (award.code() == null || !CompetitionPodium.CODES.contains(award.code())) result.add(award);
+        }
+        return result;
     }
 
     private HallEntryData toHallEntry(Competition competition) {
@@ -178,7 +208,7 @@ public class CompetitionHonorsService {
             award.getId(), award.getAwardCode(), award.getTitle(), award.getWinnerType(),
             award.getPlayer() == null ? null : award.getPlayer().getId(), award.getTeam() == null ? null : award.getTeam().getId(),
             award.getWinnerNameSnapshot(), award.getTeamNameSnapshot(),
-            award.getTeam() == null ? award.getTeamNameSnapshot() : normalize(award.getTeam().getShortName(), award.getTeamNameSnapshot()),
+            award.getTeamNameSnapshot(),
             award.getStatValue(), award.getSortOrder(),
             award.getPlayer() == null ? null : media.loadDataUrl(MediaAssetService.OWNER_PLAYER, award.getPlayer().getId(), MediaAssetService.KIND_PLAYER_PHOTO)
         )).toList();
@@ -196,7 +226,7 @@ public class CompetitionHonorsService {
     private Map<Long, CandidateData> candidateMap(Competition competition) {
         Map<Long, CandidateData> result = new LinkedHashMap<>();
         if (competition.getRosterMode() == CompetitionRosterMode.OWN) {
-            for (CompetitionRosterPlayer item : competitionRoster.findAllActiveDetailedByCompetitionId(competition.getId())) {
+            for (CompetitionRosterPlayer item : competitionRoster.findHonorsCandidates(competition.getId())) {
                 addCandidate(result, item.getPlayer(), item.getTeam());
             }
         } else {
@@ -216,13 +246,42 @@ public class CompetitionHonorsService {
     private Competition requireCompetition(Long seasonId, Long competitionId) {
         Competition competition = competitions.findDetailedById(competitionId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Соревнование не найдено."));
-        if (!competition.getSeason().getId().equals(seasonId) || !competition.isActive()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Соревнование не найдено.");
+        if (!competition.getSeason().getId().equals(seasonId) || !competition.isActive() || !competition.getSeason().isActive()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Соревнование не найдено.");
         return competition;
     }
 
     private static String normalize(String value, String fallback) { return value == null || value.isBlank() ? fallback : value.trim(); }
     private static int bound(Integer value, int min, int max, int fallback) { return value == null ? fallback : Math.max(min, Math.min(max, value)); }
-    private static String defaultFormation(int players) { return players <= 5 ? "1-2-1" : players <= 8 ? "2-3-2" : "4-4-2"; }
+    private static String defaultFormation(int players) {
+        return switch (players) {
+            case 1 -> "0";
+            case 2, 3, 4 -> String.valueOf(players - 1);
+            case 5 -> "1-2-1";
+            case 6 -> "2-2-1";
+            case 7 -> "2-3-1";
+            case 8 -> "2-3-2";
+            case 9 -> "3-3-2";
+            case 10 -> "3-4-2";
+            case 11 -> "4-4-2";
+            default -> "4-4-" + (players - 9);
+        };
+    }
+
+    private static void validateSelection(HonorsUpdate update, int size, String formation) {
+        if (formation.length() > 40) throw new IllegalArgumentException("Слишком длинная схема сборной.");
+        if (update.slots() == null) return;
+        var filled = update.slots().stream().filter(s -> s != null && s.playerId() != null).toList();
+        if (filled.isEmpty()) return;
+        if (filled.size() > size || (update.published() && filled.size() != size)) {
+            throw new IllegalArgumentException("Для публикации выберите всех игроков сборной (" + size + ") или уберите сборную.");
+        }
+        if (!update.published()) return;
+        if (size == 1 && "0".equals(formation)) return;
+        if (!formation.matches("[1-8](-[1-8])*")
+                || Arrays.stream(formation.split("-")).mapToInt(Integer::parseInt).sum() + 1 != size) {
+            throw new IllegalArgumentException("Схема должна соответствовать формату соревнования с учётом вратаря.");
+        }
+    }
 
     public record HonorsUpdate(boolean published, String formation, List<AwardInput> awards, List<SlotInput> slots) {}
     public record AwardInput(String code, String title, String winnerType, Long winnerId, Integer sortOrder) {}

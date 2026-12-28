@@ -26,7 +26,7 @@
           <span class="team-rep-label">Команда</span>
           <div v-if="!isSuperAdminEditor" class="team-rep-value team-rep-team">{{ profile.teamName }}</div>
           <label v-else class="team-rep-admin-team-picker">
-            <select v-model="selectedAdminTeamId">
+            <select v-model="selectedAdminTeamId" :disabled="seasonLoading">
               <option value="">— выберите команду —</option>
               <option v-for="team in adminTeams" :key="team.id" :value="String(team.id)">
                 {{ team.name }}
@@ -59,7 +59,7 @@
       <div v-else class="team-rep-form">
         <label>
           Выберите сезон для просмотра заявки
-          <select v-model="selectedSeasonId">
+          <select v-model="selectedSeasonId" :disabled="seasonLoading">
             <option value="">— выберите —</option>
             <option v-for="season in teamSeasons" :key="season.id" :value="String(season.id)">
               {{ season.name }}
@@ -89,23 +89,27 @@
               >
                 {{ showSelectedSeasonPlayersOnly ? 'Показать весь состав' : 'Показать игроков в заявке' }}
               </button>
-              <button class="btn-ghost" type="button" @click="submitSeasonApplication" :disabled="seasonLoading || !selectedSeasonSummary.applicationSubmittable">
+              <button v-if="canManageApplication" class="btn-ghost" type="button" @click="submitSeasonApplication" :disabled="seasonLoading || !seasonView || !selectedSeasonSummary.applicationSubmittable">
                 {{ selectedSeasonSummary.applicationStatus === 'RETURNED' ? 'Отправить повторно' : 'Отправить на проверку' }}
               </button>
-              <button class="btn-primary" type="button" @click="openAddPlayerModal(selectedSeasonSummary.id)" :disabled="!canEditSelectedSeasonApplication">Добавить игрока</button>
+              <button v-if="canManageApplication" class="btn-primary" type="button" @click="openAddPlayerModal(selectedSeasonSummary.id)" :disabled="!canEditSelectedSeasonApplication">Добавить игрока</button>
             </div>
           </div>
           <div v-if="selectedSeasonSummary.applicationDecisionComment" class="team-rep-review-note" :class="applicationReviewNoteClass(selectedSeasonSummary.applicationStatus)">
             <strong>{{ selectedSeasonSummary.applicationStatus === 'APPROVED' ? 'Решение по заявке' : 'Комментарий проверяющего' }}</strong>
             <p>{{ selectedSeasonSummary.applicationDecisionComment }}</p>
           </div>
-          <p v-if="!selectedSeasonSummary.applicationOpen" class="muted-text">
+          <p v-if="!canManageApplication" class="muted-text">Для изменения сезонной заявки нужно отдельное разрешение.</p>
+          <p v-else-if="selectedSeasonSummary.applicationStatus === 'SUBMITTED'" class="muted-text">
+            Заявка на проверке. Ранее допущенные игроки могут продолжать играть.
+          </p>
+          <p v-else-if="!selectedSeasonSummary.applicationOpen" class="muted-text">
             {{ selectedSeasonSummary.status !== 'ACTIVE'
               ? 'Изменения заявки закрыты, потому что сезон не находится в активном статусе.'
               : 'Дедлайн изменений сезонной заявки истек.' }}
           </p>
-          <p v-else-if="selectedSeasonSummary.applicationStatus === 'SUBMITTED'" class="muted-text">
-            Заявка отправлена на проверку. Дождитесь решения рефери или администратора.
+          <p v-else-if="selectedSeasonSummary.applicationSubmittable" class="muted-text">
+            Новые игроки получат допуск после одобрения заявки. Свободных агентов можно заявить и вне трансферного окна.
           </p>
         </template>
 
@@ -137,6 +141,9 @@
         <article class="team-rep-player-item" v-for="player in displayedTeamPlayers" :key="player.id">
           <div class="team-rep-player-main">
             <strong>{{ player.fullName }}<span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span></strong>
+            <small v-if="selectedSeasonId && player.selectedForSeason" class="muted-text">
+              {{ player.admitted ? 'Допущен' : selectedSeasonSummary?.applicationStatus === 'SUBMITTED' ? 'На проверке' : 'Без допуска' }}
+            </small>
           </div>
           <img
             v-if="player.photoDataUrl"
@@ -145,17 +152,17 @@
             class="team-rep-player-photo"
           />
           <div class="actions-row team-rep-player-row-actions">
-            <button v-if="canManagePlayers" class="btn-ghost" type="button" @click="openEditPlayerModal(player)">Редактировать</button>
+            <button v-if="canManagePlayers && player.inCurrentRoster !== false" class="btn-ghost" type="button" @click="openEditPlayerModal(player)">Редактировать</button>
             <button
-              v-if="selectedSeasonId && playerHasSelectedSeason(player)"
+              v-if="canManageApplication && selectedSeasonId && playerHasSelectedSeason(player)"
               class="btn-danger btn-compact"
               type="button"
               @click="removeFromSelectedSeason(player.id)"
               :disabled="!canEditSelectedSeasonApplication"
             >
-              Убрать из сезона
+              {{ player.admitted ? 'Отзаявить' : 'Убрать из заявки' }}
             </button>
-            <button v-if="canManagePlayers" class="btn-danger btn-compact" type="button" @click="removeFromTeam(player.id)">Удалить из команды</button>
+            <button v-if="canManagePlayers && player.inCurrentRoster !== false" class="btn-danger btn-compact" type="button" @click="removeFromTeam(player.id)">Удалить из команды</button>
           </div>
         </article>
       </div>
@@ -331,6 +338,7 @@ const {
   isSuperAdminEditor,
   canOpenTransfers,
   canManagePlayers,
+  canManageApplication,
   profile,
   selectedSeasonSummary,
   canEditSelectedSeasonApplication,
@@ -368,9 +376,11 @@ const { confirmAction } = useConfirmDialog()
 async function removeFromSelectedSeason(playerId) {
   const player = displayedTeamPlayers.value.find((item) => String(item.id) === String(playerId))
   const accepted = await confirmAction({
-    title: 'Убрать игрока из заявки?',
-    message: `${player?.fullName || 'Игрок'} будет исключен из заявки выбранного сезона, но останется в команде.`,
-    confirmLabel: 'Убрать из заявки',
+    title: player?.admitted ? 'Отзаявить игрока?' : 'Убрать игрока из заявки?',
+    message: player?.admitted
+      ? `${player.fullName} потеряет допуск сразу. Если других активных заявок за клуб нет, игрок станет свободным агентом. Остаток дисквалификации сохранится.`
+      : `${player?.fullName || 'Игрок'} будет исключён из списка на проверку. Клубная принадлежность не изменится.`,
+    confirmLabel: player?.admitted ? 'Отзаявить' : 'Убрать из заявки',
   })
   if (accepted) await removeFromSelectedSeasonNow(playerId)
 }

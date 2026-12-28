@@ -45,7 +45,7 @@ import { useRoute, useRouter } from 'vue-router'
 import CompetitionContextPicker from '../components/CompetitionContextPicker.vue'
 import UiState from '../components/UiState.vue'
 import { useAuth } from '../store/auth'
-import { useCompetitionContext } from '../store/competitionContext'
+import { publicSeasons, useCompetitionContext } from '../store/competitionContext'
 import { createCatalogApi } from '../api/catalog'
 import { createCompetitionsApi } from '../api/competitions'
 
@@ -92,7 +92,7 @@ function icsUrl(params) { const query = new URLSearchParams(params); return `${a
 function formatDay(value) { return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)) }
 function formatTime(value) { return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) }
 onMounted(async () => {
-  try { seasons.value = await catalogApi.getSeasons(1); selectAvailable(seasons.value, competitions.value); await loadSeason() }
+  try { seasons.value = publicSeasons(await catalogApi.getSeasons(1)); selectAvailable(seasons.value, competitions.value); await loadSeason() }
   catch (requestError) { error.value = requestError.message || 'Не удалось загрузить сезоны.'; loading.value = false }
 })
 </script>

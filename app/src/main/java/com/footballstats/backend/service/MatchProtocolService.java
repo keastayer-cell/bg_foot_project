@@ -165,6 +165,7 @@ public class MatchProtocolService {
         boolean superAdmin
     ) {
         TourMatch match = getExistingDetailedMatch(matchId);
+        match.getTour().getSeason().requireEditable();
         if (match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED) {
             throw new IllegalArgumentException("Нельзя заполнять протокол отменённого матча.");
         }
@@ -176,8 +177,6 @@ public class MatchProtocolService {
         MatchProtocolStatus nextStatus = status == null ? MatchProtocolStatus.SCHEDULED : status;
         boolean allowSuperAdminScoreOnlyProtocol = canUseSuperAdminScoreOnlyProtocol(superAdmin, playerStatDrafts);
 
-        validateRequiredLineupsForProtocolStatus(match, nextStatus, allowSuperAdminScoreOnlyProtocol);
-
         boolean homeTech = Boolean.TRUE.equals(homeTechnicalDefeat);
         boolean awayTech = Boolean.TRUE.equals(awayTechnicalDefeat);
         validateTechnicalDefeat(homeTech, awayTech);
@@ -185,6 +184,18 @@ public class MatchProtocolService {
             throw new IllegalArgumentException("Для технического результата укажите основание в примечании протокола.");
         }
 
+        validateRequiredLineupsForProtocolStatus(match, nextStatus, allowSuperAdminScoreOnlyProtocol || homeTech || awayTech);
+
+        if (nextStatus == MatchProtocolStatus.VERIFIED && !homeTech && !awayTech) {
+            validateSuspensions(match);
+        }
+
+        Player bestPlayer = bestPlayerId == null ? null : matchLineupPlayerRepository.findAllDetailedByMatchId(matchId).stream()
+            .map(MatchLineupPlayer::getPlayer)
+            .filter(player -> bestPlayerId.equals(player.getId()))
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Лучший игрок должен быть включён в заявку матча."));
         List<PlayerProtocolStatDraft> normalizedPlayerStats = allowSuperAdminScoreOnlyProtocol
             ? List.of()
             : normalizePlayerStats(match, playerStatDrafts);
@@ -232,7 +243,7 @@ public class MatchProtocolService {
         protocol.setAwayScore(scoreData.awayScore());
         protocol.setHomeTechnicalDefeat(homeTech);
         protocol.setAwayTechnicalDefeat(awayTech);
-        protocol.setBestPlayer(resolvePlayer(bestPlayerId));
+        protocol.setBestPlayer(bestPlayer);
         RefereeAssignments refereeAssignments = resolveRefereeAssignments(match, chiefRefereeId, assistantRefereeOneId, assistantRefereeTwoId);
         protocol.setChiefReferee(refereeAssignments.chiefReferee());
         protocol.setAssistantRefereeOne(refereeAssignments.assistantRefereeOne());
@@ -268,7 +279,7 @@ public class MatchProtocolService {
             seasonStandingsService.recalculateSeasonStandings(match.getTour().getSeason().getId(), actorUserId);
         }
 
-        if (previousStatus != MatchProtocolStatus.VERIFIED && protocol.getStatus() == MatchProtocolStatus.VERIFIED) {
+        if (protocol.getStatus() == MatchProtocolStatus.VERIFIED) {
             disciplineNotificationService.notifySuspensionsCausedBy(match, actorUserId);
         }
 
@@ -290,6 +301,7 @@ public class MatchProtocolService {
     @com.footballstats.backend.audit.AuditedAction(entity="PROTOCOL",idParam="matchId",action="PROTOCOL_REOPENED",actorParam="actorUserId")
     public MatchDetailsData reopenVerifiedProtocol(Long matchId, Long actorUserId) {
         TourMatch match = getExistingDetailedMatch(matchId);
+        match.getTour().getSeason().requireEditable();
         MatchProtocol protocol = match.getProtocol();
 
         if (protocol == null || protocol.getStatus() != MatchProtocolStatus.VERIFIED) {
@@ -326,8 +338,13 @@ public class MatchProtocolService {
         boolean superAdmin
     ) {
         TourMatch match = getExistingDetailedMatch(matchId);
+        match.getTour().getSeason().requireEditable();
         if (match.getScheduleStatus() == com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED) {
             throw new IllegalArgumentException("Нельзя подавать состав на отменённый матч.");
+        }
+        if (match.getProtocol() != null && match.getProtocol().getStatus() == MatchProtocolStatus.VERIFIED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Для изменения состава сначала откройте подтверждённый протокол.");
         }
         Team lineupTeam = resolveLineupTeam(match, teamId);
 
@@ -336,9 +353,7 @@ public class MatchProtocolService {
         }
 
         Long seasonId = match.getTour().getSeason().getId();
-        Map<Long, SeasonDisciplineService.PlayerMatchDiscipline> suspendedPlayers = isCupMatch(match)
-            ? competitionDisciplineService.suspendedForMatch(match.getTour().getCompetition().getId(), matchId)
-            : seasonDisciplineService.getSuspendedPlayersForMatch(seasonId, matchId);
+        var suspendedPlayers = suspendedForMatch(match);
         Map<Long, Player> eligiblePlayers = new LinkedHashMap<>();
         if (isCupMatch(match)) {
             for (Player player : competitionService.eligiblePlayers(seasonId, match.getTour().getCompetition().getId(), lineupTeam.getId())) {
@@ -551,12 +566,30 @@ public class MatchProtocolService {
         }
     }
 
+    private Map<Long, SeasonDisciplineService.PlayerMatchDiscipline> suspendedForMatch(TourMatch match) {
+        return isCupMatch(match)
+            ? competitionDisciplineService.suspendedForMatch(match.getTour().getCompetition().getId(), match.getId())
+            : seasonDisciplineService.getSuspendedPlayersForMatch(match.getTour().getSeason().getId(), match.getId());
+    }
+
+    private void validateSuspensions(TourMatch match) {
+        var entries = matchLineupPlayerRepository.findAllDetailedByMatchId(match.getId());
+        if (entries.isEmpty()) return;
+        var suspended = suspendedForMatch(match);
+        for (var entry : entries) {
+            var ban = suspended.get(entry.getPlayer().getId());
+            if (ban != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    entry.getPlayer().getFullName() + ". " + ban.reason()
+                        + " Исправьте состав или проверьте решение в дисциплинарном центре.");
+            }
+        }
+    }
+
     private MatchLineupsData loadLineups(TourMatch match) {
         Long matchId = match.getId();
         Long seasonId = match.getTour().getSeason().getId();
-        Map<Long, SeasonDisciplineService.PlayerMatchDiscipline> suspendedPlayers = isCupMatch(match)
-            ? competitionDisciplineService.suspendedForMatch(match.getTour().getCompetition().getId(), matchId)
-            : seasonDisciplineService.getSuspendedPlayersForMatch(seasonId, matchId);
+        var suspendedPlayers = suspendedForMatch(match);
 
         Map<Long, List<MatchLineupPlayer>> playersByTeamId = new LinkedHashMap<>();
         for (MatchLineupPlayer lineupPlayer : matchLineupPlayerRepository.findAllDetailedByMatchId(matchId)) {
@@ -855,6 +888,8 @@ public class MatchProtocolService {
     }
 
     private void invalidateResult(TourMatch match) {
+        var competition = match.getTour().getCompetition();
+        if (competition != null && competition.isHonorsPublished()) competition.setHonorsPublished(false);
         if (isCupMatch(match)) competitionService.invalidateCupResult(match.getId());
         else playoffs.invalidate(match);
     }
@@ -912,8 +947,8 @@ public class MatchProtocolService {
             return new ProtocolScoreData(normalizedHomeScore, normalizedAwayScore);
         }
 
-        int generatedHomeGoals = countGoals(match.getHomeTeam().getId(), playerStats);
-        int generatedAwayGoals = countGoals(match.getAwayTeam().getId(), playerStats);
+        long generatedHomeGoals = countGoals(match.getHomeTeam().getId(), playerStats);
+        long generatedAwayGoals = countGoals(match.getAwayTeam().getId(), playerStats);
 
         if (generatedHomeGoals != normalizedHomeScore || generatedAwayGoals != normalizedAwayScore) {
             throw new ResponseStatusException(
@@ -975,12 +1010,18 @@ public class MatchProtocolService {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Вторая ЖК уже означает удаление. Не указывайте дополнительную прямую КК.");
             }
+            if (draft.penaltyGoals() > draft.goals()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Забитых пенальти больше, чем голов игрока.");
+            }
             uniqueStats.put(uniqueKey, new PlayerProtocolStatDraft(
                 team.getId(),
                 draft.playerId(),
                 normalizeNonNegative(draft.goals(), "Количество голов не может быть отрицательным."),
                 yellow,
-                red
+                red,
+                normalizeNonNegative(draft.penaltyGoals(), "Число забитых пенальти не может быть отрицательным."),
+                normalizeNonNegative(draft.missedPenalties(), "Число промахов не может быть отрицательным."),
+                normalizeNonNegative(draft.ownGoals(), "Число автоголов не может быть отрицательным.")
             ));
         }
 
@@ -993,7 +1034,10 @@ public class MatchProtocolService {
         List<MatchEventDraft> eventDrafts = new ArrayList<>();
         int sortOrder = 1;
         for (PlayerProtocolStatDraft playerStat : playerStats) {
-            sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.GOAL, playerStat, playerStat.goals(), sortOrder);
+            sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.GOAL, playerStat, playerStat.goals() - playerStat.penaltyGoals(), sortOrder);
+            sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.PENALTY_GOAL, playerStat, playerStat.penaltyGoals(), sortOrder);
+            sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.MISSED_PENALTY, playerStat, playerStat.missedPenalties(), sortOrder);
+            sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.OWN_GOAL, playerStat, playerStat.ownGoals(), sortOrder);
             if (playerStat.yellowCards() > 0) {
                 sortOrder = appendRepeatedEvents(eventDrafts, MatchEventType.YELLOW_CARD, playerStat, 1, sortOrder);
             }
@@ -1040,15 +1084,15 @@ public class MatchProtocolService {
         }
     }
 
-    private int countGoals(Long teamId, List<PlayerProtocolStatDraft> playerStats) {
+    private long countGoals(Long teamId, List<PlayerProtocolStatDraft> playerStats) {
         return playerStats.stream()
-            .filter(item -> teamId.equals(item.teamId()))
-            .mapToInt(PlayerProtocolStatDraft::goals)
+            .mapToLong(item -> teamId.equals(item.teamId()) ? item.goals() : item.ownGoals())
             .sum();
     }
 
     private boolean hasAnyStats(PlayerProtocolStatDraft playerStat) {
-        return playerStat.goals() > 0 || playerStat.yellowCards() > 0 || playerStat.redCards() > 0;
+        return playerStat.goals() > 0 || playerStat.yellowCards() > 0 || playerStat.redCards() > 0
+            || playerStat.penaltyGoals() > 0 || playerStat.missedPenalties() > 0 || playerStat.ownGoals() > 0;
     }
 
     private int normalizeNonNegative(Integer value, String message) {
@@ -1182,8 +1226,15 @@ public class MatchProtocolService {
         Long playerId,
         int goals,
         int yellowCards,
-        int redCards
-    ) {}
+        int redCards,
+        int penaltyGoals,
+        int missedPenalties,
+        int ownGoals
+    ) {
+        public PlayerProtocolStatDraft(Long teamId, Long playerId, int goals, int yellowCards, int redCards) {
+            this(teamId, playerId, goals, yellowCards, redCards, 0, 0, 0);
+        }
+    }
 
     private record ProtocolScoreData(
         int homeScore,

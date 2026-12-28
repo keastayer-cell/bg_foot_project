@@ -11,7 +11,7 @@
         <path d="M12 14a4 4 0 1 1 7 2l-3 3v1m0 3v1" fill="none" stroke="currentColor" stroke-width="2.2"/>
       </svg>
       <span>{{ entry.label }}</span>
-      <span v-if="entry.winner" class="sr-only">Победитель пары</span>
+      <span v-if="entry.winner && !bye" class="sr-only">Победитель пары</span>
       <b v-if="entry.score != null">{{ entry.score }}<small v-if="entry.penalties != null"> ({{ entry.penalties }})</small></b>
     </div>
     <div v-if="tie.homePenaltyScore != null" class="cup-note">В скобках — серия пенальти</div>
@@ -26,6 +26,7 @@
           <span class="sr-only">Открыть матч</span>
         </component>
       </template>
+      <span v-else-if="automaticBronze">Без матча за третье место</span>
       <span v-else-if="bye">Проход без игры</span>
       <span v-else-if="!tie.homeTeam || !tie.awayTeam">Участники определяются</span>
       <span v-else>Дата не назначена</span>
@@ -47,11 +48,13 @@ const props = defineProps({
 const games = computed(() => props.tie.matches || [])
 const single = computed(() => games.value.length === 1 ? games.value[0] : null)
 const bye = computed(() => props.tie.status === 'BYE')
+const automaticBronze = computed(() => props.tie.roundCode === 'THIRD_PLACE'
+  && (bye.value || (props.tie.homeSourceTieId && !props.tie.awaySourceTieId)))
 const heading = computed(() => {
   const { roundCode, slotOrder, title } = props.tie
   if (roundCode === 'SEMIFINAL') return 'Полуфинал ' + slotOrder
   if (roundCode === 'QUARTERFINAL') return 'Четвертьфинал ' + slotOrder
-  if (roundCode === 'THIRD_PLACE') return 'За 3-е место'
+  if (roundCode === 'THIRD_PLACE') return automaticBronze.value ? '3-е место' : 'За 3-е место'
   return title
 })
 
@@ -65,7 +68,7 @@ function pending(side) {
   return 'Победитель ' + stage + ' ' + source.slotOrder
 }
 
-const participants = computed(() => ['home', 'away'].map(side => {
+const participants = computed(() => (automaticBronze.value && !bye.value ? ['home'] : ['home', 'away']).map(side => {
   const team = props.tie[side + 'Team']
   const key = side === 'home' ? 'Home' : 'Away'
   return {

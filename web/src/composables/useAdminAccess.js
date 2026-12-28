@@ -51,16 +51,10 @@ export function useAdminAccess({
   const repTeamScopes = computed(() => {
     return Array.isArray(repUserAccess.value?.teamScopes) ? repUserAccess.value.teamScopes : []
   })
-  const repCurrentTeamScope = computed(() => repTeamScopes.value[0] || null)
+  const repCurrentTeamScope = computed(() => repTeamScopes.value.length === 1 ? repTeamScopes.value[0] : null)
   const repHasMultipleTeamScopes = computed(() => repTeamScopes.value.length > 1)
   const repPrimaryActionLabel = computed(() => {
     return repCurrentTeamScope.value ? 'Изменить команду' : 'Назначить команду'
-  })
-  const absolutePasswordResetLink = computed(() => {
-    const resetPath = String(passwordResetResult.value?.resetPath || '').trim()
-    if (!resetPath) return ''
-    if (typeof window === 'undefined' || !window.location?.origin) return resetPath
-    return `${window.location.origin}${resetPath}`
   })
 
   async function loadRoleUsers({ name = '', email = '', pagenum = 0, pagesize = 20 } = {}) {
@@ -118,7 +112,7 @@ export function useAdminAccess({
     const normalizedEmail = String(payload?.email || '').toLowerCase()
     repFoundEmail.value = normalizedEmail
     repSelectedEmail.value = normalizedEmail
-    repSelectedTeamId.value = payload?.teamScopes?.[0]?.teamId ? String(payload.teamScopes[0].teamId) : ''
+    repSelectedTeamId.value = repCurrentTeamScope.value ? String(repCurrentTeamScope.value.teamId) : ''
 
     const index = repUsersList.value.findIndex((item) => String(item.email || '').toLowerCase() === normalizedEmail)
     if (index >= 0) {
@@ -313,26 +307,12 @@ export function useAdminAccess({
         method: 'POST',
       })
       await refreshFoundUserAccess()
-      successMessage.value = 'Одноразовая ссылка для установки нового пароля создана.'
+      successMessage.value = 'Письмо со ссылкой для смены пароля поставлено в очередь.'
     } catch (error) {
       errorMessage.value = error.message || 'Не удалось сбросить пароль пользователя.'
     }
   }
 
-  async function copyPasswordResetLink() {
-    const link = absolutePasswordResetLink.value
-    clearMessages()
-    if (!link) {
-      errorMessage.value = 'Ссылка для сброса пароля недоступна.'
-      return
-    }
-    try {
-      await navigator.clipboard.writeText(link)
-      successMessage.value = 'Ссылка скопирована в буфер обмена.'
-    } catch {
-      errorMessage.value = 'Не удалось скопировать ссылку. Скопируйте ее вручную.'
-    }
-  }
 
   async function saveRepresentativeTeam() {
     clearMessages()
@@ -353,10 +333,12 @@ export function useAdminAccess({
     }
 
     try {
+      const keep = currentScopes.find(scope => Number(scope.teamId) === nextTeamId)
       for (const scope of currentScopes) {
+        if (scope === keep) continue
         await request(`/api/admin/access/users/${user.id}/team-scopes/${scope.teamId}`, { method: 'DELETE' })
       }
-      await request(`/api/admin/access/users/${user.id}/team-scopes`, {
+      if (!keep) await request(`/api/admin/access/users/${user.id}/team-scopes`, {
         method: 'POST',
         body: JSON.stringify({
           teamId: nextTeamId,
@@ -456,11 +438,9 @@ export function useAdminAccess({
   }
 
   return {
-    absolutePasswordResetLink,
     assignRoleCode,
     assignRoleToFound,
     confirmReplaceRole,
-    copyPasswordResetLink,
     filteredRepresentativeUsersForSelect,
     filteredUsersForSelect,
     findRepresentative,

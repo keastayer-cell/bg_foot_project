@@ -37,6 +37,11 @@ public class SeasonApplication {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SeasonApplicationStatus status = SeasonApplicationStatus.DRAFT;
+    @Column(nullable = false)
+    private boolean supplemental;
+
+    public boolean isSupplemental() { return supplemental; }
+    public void setSupplemental(boolean supplemental) { this.supplemental = supplemental; }
 
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;

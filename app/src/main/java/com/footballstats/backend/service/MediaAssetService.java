@@ -48,7 +48,8 @@ public class MediaAssetService {
         asset.setOwnerId(ownerId);
         asset.setMediaKind(normalizeToken(mediaKind));
         asset.setDataUrl(normalized);
-        asset.setMimeType(extractMimeType(normalized));
+        asset.setMimeType(validateUpload(normalized, asset.getMediaKind()));
+        mediaAssetRepository.deactivatePrevious(asset.getOwnerType(), ownerId, asset.getMediaKind());
         asset.setCreatedByUserId(actorUserId);
         asset.setActive(true);
         return mediaAssetRepository.save(asset);
@@ -97,6 +98,30 @@ public class MediaAssetService {
             normalizedOwnerIds
         ).forEach(asset -> latestByOwner.putIfAbsent(asset.getOwnerId(), asset.getDataUrl()));
         return latestByOwner;
+    }
+
+    private String validateUpload(String dataUrl, String kind) {
+        boolean pdf = KIND_SEASON_REGULATION_PDF.equals(kind) || "COMPETITION_REGULATION_PDF".equals(kind);
+        int maxBytes = (pdf ? 20 : 5) * 1024 * 1024;
+        String mime = extractMimeType(dataUrl);
+        if (mime == null || !dataUrl.startsWith("data:" + mime + ";base64,")
+                || !(pdf ? "application/pdf".equals(mime) : java.util.Set.of("image/png", "image/jpeg", "image/webp").contains(mime))) {
+            throw new IllegalArgumentException(pdf ? "Загрузите PDF." : "Загрузите PNG, JPEG или WebP.");
+        }
+        String sizeError = pdf ? "Размер PDF не должен превышать 20 МБ." : "Размер изображения не должен превышать 5 МБ.";
+        if (dataUrl.length() > 64 + 4 * ((maxBytes + 2) / 3)) throw new IllegalArgumentException(sizeError);
+        byte[] bytes = decodeDataUrl(dataUrl).bytes();
+        if (bytes.length > maxBytes) throw new IllegalArgumentException(sizeError);
+        String header = new String(bytes, 0, Math.min(bytes.length, 12), StandardCharsets.ISO_8859_1);
+        boolean valid = switch (mime) {
+            case "application/pdf" -> header.startsWith("%PDF-");
+            case "image/jpeg" -> header.startsWith("\u00ff\u00d8\u00ff");
+            case "image/png" -> header.startsWith("\u0089PNG\r\n\032\n");
+            case "image/webp" -> header.startsWith("RIFF") && header.endsWith("WEBP") && header.length() == 12;
+            default -> false;
+        };
+        if (!valid) throw new IllegalArgumentException("Содержимое файла не соответствует формату.");
+        return mime;
     }
 
     public DataUrlPayload decodeDataUrl(String dataUrl) {

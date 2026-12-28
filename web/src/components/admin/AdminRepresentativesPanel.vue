@@ -12,8 +12,8 @@
     <section v-if="foundUser" class="representative-card">
       <header class="representative-user-header"><span class="representative-avatar" aria-hidden="true">{{ userInitials }}</span><div><strong>{{ foundUser.name || 'Имя не указано' }}</strong><small>{{ foundUser.email }}</small></div><span class="representative-role">Представитель команды</span></header>
       <div class="representative-body">
-        <div class="representative-current-team" :class="{ empty: !currentTeamScope }"><div><span>Текущая команда</span><strong>{{ currentTeamScope?.teamName || 'Команда не назначена' }}</strong></div><button v-if="currentTeamScope" class="btn-ghost representative-unassign" type="button" @click="$emit('unassign-team')">Снять назначение</button></div>
-        <p v-if="hasMultipleTeamScopes" class="representative-warning">Есть несколько назначений. Сохранение оставит только выбранную команду.</p>
+        <div class="representative-current-team" :class="{ empty: !currentTeamScope }"><div><span>Текущая команда</span><strong>{{ hasMultipleTeamScopes ? 'Несколько назначений' : currentTeamScope?.teamName || 'Команда не назначена' }}</strong></div><button v-if="currentTeamScope" class="btn-ghost representative-unassign" type="button" @click="$emit('unassign-team')">Снять назначение</button></div>
+        <p v-if="hasMultipleTeamScopes" class="representative-warning">Доступ к командам приостановлен. Выберите, какое назначение оставить.</p>
         <form class="representative-assignment" @submit.prevent="$emit('save-team')"><label><span>{{ currentTeamScope ? 'Новая команда' : 'Назначить команду' }}</span><select v-model="selectedTeamId"><option value="">— выберите команду —</option><option v-for="team in teams" :key="team.id" :value="String(team.id)">{{ team.name }}</option></select></label><button class="btn-primary" type="submit" :disabled="!selectedTeamId">{{ primaryActionLabel }}</button></form>
       </div>
     </section>

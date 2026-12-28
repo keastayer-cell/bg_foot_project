@@ -35,6 +35,10 @@
               Email
               <input v-model.trim="profileForm.email" type="email" maxlength="255" autocomplete="email" required />
             </label>
+            <label v-if="profileForm.email.toLowerCase() !== (user?.email || '').toLowerCase()">
+              Текущий пароль для смены email
+              <input v-model="profileForm.currentPassword" type="password" autocomplete="current-password" required />
+            </label>
             <p v-if="profileError" class="error-text">{{ profileError }}</p>
             <p v-if="profileOk" class="success-text">{{ profileOk }}</p>
             <div class="actions-row">
@@ -134,7 +138,8 @@
               <p>Дополнительные роли не назначены.</p>
             </div>
           </div>
-          <div v-if="teamScopes.length" class="account-team-list">
+          <p v-if="teamScopes.length > 1">Назначено несколько команд. Обратитесь к администратору, чтобы оставить одну и восстановить доступ.</p>
+          <div v-else-if="teamScopes.length" class="account-team-list">
             <article v-for="scope in teamScopes" :key="scope.teamId" class="account-team">
               <strong>{{ scope.teamName }}</strong>
               <span>{{ permissionText(scope) }}</span>
@@ -142,7 +147,7 @@
           </div>
           <div class="account-shortcuts">
             <router-link v-if="canOpenTeamDashboard" class="btn-primary" to="/team-rep-dashboard">Кабинет команды</router-link>
-            <router-link v-if="canOpenTransfers" class="btn-ghost" to="/team-rep-transfers">Трансферы команды</router-link>
+            <router-link v-if="canOpenTransfers" class="btn-ghost" to="/team-rep-transfers">{{ hasRole('REFEREE') || hasRole('SUPER_ADMIN') ? 'Трансферы сезона' : 'Трансферы команды' }}</router-link>
           </div>
         </article>
 
@@ -204,14 +209,15 @@ const NOTIFICATION_CATEGORIES = {
   NEWS: { title: 'Новости лиги', description: 'Объявления организаторов' },
 }
 
-const profileForm = reactive({ name: '', email: '' })
+const profileForm = reactive({ name: '', email: '', currentPassword: '' })
 const passwordForm = reactive({ currentPassword: '', newPassword: '', confirmPassword: '' })
 const roleAnnotations = computed(() => user.value?.roleAnnotations || [])
 const teamScopes = computed(() => user.value?.teamScopes || [])
 const canOpenTeamDashboard = computed(() => hasRole('SUPER_ADMIN') || hasTeamAccess())
-const canOpenTransfers = computed(() => hasRole('SUPER_ADMIN') || hasTeamAccess('canEditApplication'))
+const canOpenTransfers = computed(() => hasRole('SUPER_ADMIN') || hasRole('REFEREE') || hasTeamAccess('canEditApplication'))
 
 function syncForm() {
+  profileForm.currentPassword = ''
   profileForm.name = user.value?.name || ''
   profileForm.email = user.value?.email || ''
 }
@@ -263,6 +269,7 @@ async function saveProfile() {
   } catch (error) {
     profileError.value = error.message || 'Не удалось обновить профиль.'
   } finally {
+    profileForm.currentPassword = ''
     profileSaving.value = false
   }
 }

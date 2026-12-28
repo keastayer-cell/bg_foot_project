@@ -67,7 +67,15 @@ public class DisciplineCenterService {
         String normalizedReason = reason == null ? "" : reason.trim();
         if (normalizedReason.length() < 5) throw new IllegalArgumentException("Укажите понятную причину корректировки.");
         Competition competition = competitionService.getCompetition(competitionId);
-        Player player = playerRepository.findById(playerId).orElseThrow(() -> new IllegalArgumentException("Игрок не найден."));
+        Player player = playerRepository.lockApplicants(List.of(playerId)).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Игрок не найден."));
+        var current = snapshots.players(competitionId).stream()
+            .filter(row -> DisciplineSnapshotService.number(row, "player_id") == playerId)
+            .findFirst();
+        if (current.isEmpty() || DisciplineSnapshotService.number(current.get(), "team_id") != teamId
+                || DisciplineSnapshotService.number(current.get(), "remaining_matches") != oldRemaining) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                "Данные дисквалификации изменились. Обновите страницу и проверьте команду и остаток.");
+        }
         Team team = teamRepository.findById(teamId).orElseThrow(() -> new IllegalArgumentException("Команда не найдена."));
         String type = newRemaining == 0 ? "CANCELLED" : newRemaining > oldRemaining ? "ADDED" : newRemaining < oldRemaining ? "REDUCED" : "CORRECTED";
         Map<String, Object> inserted = jdbcTemplate.queryForMap("""

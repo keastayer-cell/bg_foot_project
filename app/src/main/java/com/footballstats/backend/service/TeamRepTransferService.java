@@ -110,6 +110,12 @@ public class TeamRepTransferService {
         Map<Long, String> userNames = resolveUserNames(requestsPage.getContent());
         Map<Long, String> playerPhotos = loadPlayerPhotos(requestsPage.getContent());
 
+        List<Long> approvedIds = requestsPage.getContent().stream()
+            .filter(r -> access.canRevokeProcessedTransfers() && r.getStatus() == SeasonTransferStatus.APPROVED)
+            .map(SeasonTransferRequest::getId).toList();
+        Set<Long> blockedRevocations = approvedIds.isEmpty() ? Set.of()
+            : seasonTransferRequestRepository.findBlockedRevocations(approvedIds);
+
         return new TeamRepTransferOverviewData(
             season.getId(),
             season.getName(),
@@ -125,7 +131,7 @@ public class TeamRepTransferService {
             targetTeams,
             access.privilegedAccess(),
             requestsPage.getContent().stream()
-                .map(request -> toTransferData(request, access, userNames, playerPhotos, season))
+                .map(request -> toTransferData(request, access, userNames, playerPhotos, season, blockedRevocations.contains(request.getId())))
                 .toList(),
             requestsPage.getNumber(),
             requestsPage.getSize(),
@@ -147,7 +153,7 @@ public class TeamRepTransferService {
         return new IncomingTransferNotificationsData(
             totalPendingCount,
             requestsPage.getContent().stream()
-                .map(request -> toTransferData(request, access, userNames, playerPhotos, request.getSeason()))
+                .map(request -> toTransferData(request, access, userNames, playerPhotos, request.getSeason(), false))
                 .toList(),
             requestsPage.getNumber(),
             requestsPage.getSize(),
@@ -201,7 +207,7 @@ public class TeamRepTransferService {
         ensureTransferWindowOpen(season);
         validateTransferTeams(seasonId, resolvedToTeamId, fromTeamId);
 
-        Player player = playerRepository.findById(playerId)
+        Player player = playerRepository.lockApplicants(List.of(playerId)).stream().findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Игрок не найден."));
 
         SeasonPlayer activeAssignment = seasonPlayerService.getActiveAssignmentForSeason(seasonId, playerId);
@@ -234,8 +240,7 @@ public class TeamRepTransferService {
     @com.footballstats.backend.audit.AuditedAction(entity="TRANSFER",idParam="requestId",action="TRANSFER_APPROVED",actorParam="actor")
     public TeamRepTransferOverviewData approveTransferRequest(TransferActor actor, Long requestId, String decisionComment) {
         TransferAccessContext access = requireTransferAccess(actor);
-        SeasonTransferRequest request = seasonTransferRequestRepository.findDetailedByIdForUpdate(requestId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Трансферная заявка не найдена."));
+        SeasonTransferRequest request = lockRequest(requestId);
         validateProcessorScope(access, request);
         ensurePending(request);
         ensureTransferWindowOpen(request.getSeason());
@@ -262,8 +267,7 @@ public class TeamRepTransferService {
     @com.footballstats.backend.audit.AuditedAction(entity="TRANSFER",idParam="requestId",action="TRANSFER_REJECTED",actorParam="actor")
     public TeamRepTransferOverviewData rejectTransferRequest(TransferActor actor, Long requestId, String decisionComment) {
         TransferAccessContext access = requireTransferAccess(actor);
-        SeasonTransferRequest request = seasonTransferRequestRepository.findDetailedByIdForUpdate(requestId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Трансферная заявка не найдена."));
+        SeasonTransferRequest request = lockRequest(requestId);
         validateProcessorScope(access, request);
         ensurePending(request);
         ensureTransferWindowOpen(request.getSeason());
@@ -281,13 +285,17 @@ public class TeamRepTransferService {
     @com.footballstats.backend.audit.AuditedAction(entity="TRANSFER",idParam="requestId",action="TRANSFER_REVOKED",actorParam="actor")
     public TeamRepTransferOverviewData revokeTransferRequest(TransferActor actor, Long requestId, String decisionComment) {
         TransferAccessContext access = requireTransferAccess(actor);
-        SeasonTransferRequest request = seasonTransferRequestRepository.findDetailedByIdForUpdate(requestId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Трансферная заявка не найдена."));
+        SeasonTransferRequest request = lockRequest(requestId);
         validateRequesterScope(access, request);
+        requireActiveSeason(request);
 
         if (request.getStatus() == SeasonTransferStatus.APPROVED) {
             if (!access.canRevokeProcessedTransfers()) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Отзывать подтвержденные трансферы может только супер администратор.");
+            }
+            if (!seasonTransferRequestRepository.findBlockedRevocations(Set.of(requestId)).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Игрок уже был отзаявлен или включён в заявку на матч новой команды. Отменить переход нельзя.");
             }
             if (request.getApprovedAt() == null) {
                 request.setApprovedAt(request.getProcessedAt());
@@ -317,13 +325,14 @@ public class TeamRepTransferService {
         TransferAccessContext access,
         Map<Long, String> userNames,
         Map<Long, String> playerPhotos,
-        Season season
+        Season season,
+        boolean blockedRevocation
     ) {
         boolean canProcess = request.getStatus() == SeasonTransferStatus.PENDING
             && (access.privilegedAccess() || request.getFromTeam().getId().equals(access.teamId()))
             && isTransferWindowOpen(season);
         boolean canRevoke = access.canRevokeProcessedTransfers()
-            ? request.getStatus() == SeasonTransferStatus.PENDING || request.getStatus() == SeasonTransferStatus.APPROVED
+            ? request.getStatus() == SeasonTransferStatus.PENDING || (request.getStatus() == SeasonTransferStatus.APPROVED && !blockedRevocation)
             : request.getStatus() == SeasonTransferStatus.PENDING
                 && access.teamId() != null
                 && request.getToTeam().getId().equals(access.teamId());
@@ -347,7 +356,7 @@ public class TeamRepTransferService {
             userNames.getOrDefault(request.getProcessedByUserId(), "-"),
             canProcess,
             canProcess,
-            canRevoke
+            canRevoke && season.getStatus() == SeasonStatus.ACTIVE
         );
     }
 
@@ -384,6 +393,19 @@ public class TeamRepTransferService {
         }
         if (!request.getToTeam().getId().equals(access.teamId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Отозвать трансфер может только представитель команды, создавшей заявку.");
+        }
+    }
+
+    private SeasonTransferRequest lockRequest(Long requestId) {
+        // Match the lock order used by release: player, then request.
+        playerRepository.lockTransferPlayer(requestId);
+        return seasonTransferRequestRepository.findDetailedByIdForUpdate(requestId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Трансферная заявка не найдена."));
+    }
+
+    private void requireActiveSeason(SeasonTransferRequest request) {
+        if (request.getSeason().getStatus() != SeasonStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Изменять трансферы можно только в активном сезоне.");
         }
     }
 
@@ -487,9 +509,7 @@ public class TeamRepTransferService {
     }
 
     private TeamScopeContext requireApplicationScope(Long userId) {
-        UserTeamScope scope = userTeamScopeRepository.findByUser_IdAndActiveTrue(userId).stream()
-            .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Для пользователя не назначена команда."));
+        UserTeamScope scope = userTeamScopeRepository.requireCurrentScope(userId);
         if (!scope.isCanEditApplication()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Нет прав на управление заявкой сезона.");
         }
@@ -507,6 +527,7 @@ public class TeamRepTransferService {
             return new TransferAccessContext(actor.userId(), null, null, true, false);
         }
 
+        if (!actor.teamRep()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Требуется роль представителя.");
         TeamScopeContext scope = requireApplicationScope(actor.userId());
         return new TransferAccessContext(actor.userId(), scope.teamId(), scope.teamName(), false, false);
     }

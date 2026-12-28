@@ -79,7 +79,7 @@ public class AdminAccessController {
     @GetMapping("/users/{userId}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<UserAccessResponse> getUserAccess(@PathVariable Long userId) {
-        return ResponseEntity.ok(accessControlService.getUserAccess(userId));
+        return ResponseEntity.ok(accessControlService.getAccessForAdministration(userId));
     }
 
     @PostMapping("/users/{userId}/reset-password")

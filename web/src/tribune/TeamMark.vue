@@ -43,7 +43,7 @@ const initials = computed(() => {
   width: var(--crest, 32px);
   flex: none;
   color: white;
-  font: 700 calc(var(--crest, 32px) * .4) / 1 'Oswald Preview', sans-serif;
+  font: 700 calc(var(--crest, 32px) * .4) / 1 'Oswald', sans-serif;
 }
 .team-mark > * { grid-area: 1 / 1; }
 .team-mark svg { width: 100%; }

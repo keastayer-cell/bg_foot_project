@@ -1,0 +1,106 @@
+/* Defaults for shared controls, including forms mounted outside the content panel. */
+@media (min-width: 1001px) {
+  :root {
+    color-scheme: light;
+    --text: var(--ink);
+    --bg: #eef0f4;
+    --bg-soft: #fff;
+    --muted: #565e6e;
+    --line: #e2e5ea;
+    --brand: #263d75;
+    --brand-strong: var(--ink);
+    --field-bg: #fff;
+    --field-bg-hover: var(--bg);
+    --field-border: var(--rule);
+    --field-border-strong: var(--brand);
+    --field-shadow: none;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body-font);
+  }
+
+  :where(
+    .card,
+    .admin-surface,
+    .admin-list-item,
+    .account-access-item,
+    .account-team,
+    .ui-state
+  ) {
+    background: #fff;
+    border: 1px solid var(--line);
+  }
+
+  :where(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    .btn-ghost,
+    .btn-primary,
+    .btn-danger
+  ) {
+    border: 1px solid var(--field-border);
+    border-radius: var(--control-radius);
+    color: var(--ink);
+    background: #fff;
+    font-family: inherit;
+  }
+
+  select {
+    appearance: auto;
+    padding-right: 12px;
+  }
+
+  :where(input, textarea, select, a, button):focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  :where(
+    .btn-primary,
+    .auth-tab-active,
+    .admin-subnav-active,
+    .admin-navigation-button.is-active
+  ) {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--ink);
+  }
+
+  :where(.btn-primary, .btn-ghost, .btn-danger):disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  :where(.btn-ghost, .btn-primary):hover:not(:disabled) {
+    background: var(--ink);
+    color: white;
+  }
+
+  .btn-danger {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: white;
+  }
+  .error-text,
+  .ui-state--error {
+    color: var(--danger);
+  }
+  .success-text,
+  .ui-state--success {
+    color: var(--success);
+  }
+  .empty-text,
+  .muted-text {
+    color: var(--muted);
+  }
+  .modal-backdrop {
+    background: rgb(10 13 20 / 62%);
+  }
+  :where(th, td) {
+    border-bottom: 1px solid var(--line);
+  }
+}

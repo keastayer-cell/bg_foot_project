@@ -44,7 +44,7 @@ class TourServiceScheduleTest {
 
     @BeforeEach
     void setUp() {
-        service = new TourService(org.mockito.Mockito.mock(PlayoffProgressionService.class), tourRepository, tourMatchRepository, seasonRepository, teamRepository,
+        service = new TourService(org.mockito.Mockito.mock(PlayoffProgressionService.class), tourRepository, tourMatchRepository, seasonRepository, teamRepository, new MatchScheduleGuard(teamRepository, tourMatchRepository),
             seasonTeamRepository, matchProtocolRepository, seasonStandingsService, siteNotificationService,
             leagueVenueRepository);
 
@@ -54,6 +54,12 @@ class TourServiceScheduleTest {
         match = new TourMatch();
         ReflectionTestUtils.setField(match, "id", 9L);
         match.setTour(tour);
+        var home = new com.footballstats.backend.domain.Team();
+        var away = new com.footballstats.backend.domain.Team();
+        ReflectionTestUtils.setField(home, "id", 1L);
+        ReflectionTestUtils.setField(away, "id", 2L);
+        match.setHomeTeam(home);
+        match.setAwayTeam(away);
         originalKickoff = OffsetDateTime.parse("2026-09-12T18:00:00+03:00");
         match.setKickoffAt(originalKickoff);
         when(tourMatchRepository.findDetailedById(9L)).thenReturn(Optional.of(match));

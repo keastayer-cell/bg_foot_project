@@ -164,25 +164,32 @@ export function useMatchPage({ timeZone } = {}) {
   const canDownloadProtocol = computed(() => isVerifiedProtocol.value)
 
   const canReopenVerifiedProtocol = computed(() => {
-    return canEditProtocol() && isVerifiedProtocol.value
+    return hasRole('SUPER_ADMIN') && isVerifiedProtocol.value
   })
 
+  const correctingResult = ref(false)
+  const canCorrectResult = computed(() => canReopenVerifiedProtocol.value && match.value?.stageType === 'REGULAR')
+
   const showProtocolEditor = computed(() => {
-    return canEditProtocol() && !isVerifiedProtocol.value && match.value?.scheduleStatus !== 'CANCELLED'
+    return canEditProtocol() && (!isVerifiedProtocol.value || (canCorrectResult.value && correctingResult.value))
+      && match.value?.scheduleStatus !== 'CANCELLED'
   })
+
+  const technicalOnly = computed(() => !hasSubmittedLineups.value && !canBypassLineupsForProtocol.value)
 
   const isTechnicalDefeatDraft = computed(() => {
     return Boolean(protocolDraft.value.homeTechnicalDefeat || protocolDraft.value.awayTechnicalDefeat)
   })
 
   const protocolScoreHint = computed(() => {
+    if (isTechnicalDefeatDraft.value) {
+      return 'Счёт выставляется автоматически. Голы и карточки игрокам не начисляются.'
+    }
+    if (technicalOnly.value) return 'Отметьте техническое поражение у команды, которая не явилась.'
     if (!hasSubmittedLineups.value && canBypassLineupsForProtocol.value) {
       return 'Тестовый режим SUPER_ADMIN: счет можно сохранить без голов по игрокам и без поданных заявок.'
     }
-    if (isTechnicalDefeatDraft.value) {
-      return 'При тех. поражении счет выставляется автоматически: 0:3.'
-    }
-    return 'Если тех.поражение не включено, сумма голов по игрокам должна совпадать со счетом матча.'
+    return 'Голы указывайте без пенальти. П+ — забитый пенальти, П− — промах, АГ — автогол в пользу соперника. Серию после матча сюда не включайте.'
   })
 
   watch(
@@ -280,6 +287,7 @@ export function useMatchPage({ timeZone } = {}) {
       awayScore: 0,
       homeTechnicalDefeat: false,
       awayTechnicalDefeat: false,
+      notes: '',
       chiefRefereeId: '',
       assistantRefereeOneId: '',
       assistantRefereeTwoId: '',
@@ -288,6 +296,7 @@ export function useMatchPage({ timeZone } = {}) {
   }
 
   function syncProtocolDraft(payload) {
+    correctingResult.value = false
     const protocol = payload?.protocol || {}
     const nextPlayerStats = []
     const savedMap = buildSavedStatsMap(protocol.events || [])
@@ -302,7 +311,10 @@ export function useMatchPage({ timeZone } = {}) {
           playerId: player.playerId,
           playerName: player.playerName,
           sortOrder: player.sortOrder,
-          goals: saved.goals,
+          goals: saved.goals - saved.penaltyGoals,
+          penaltyGoals: saved.penaltyGoals,
+          missedPenalties: saved.missedPenalties,
+          ownGoals: saved.ownGoals,
           yellowCards: saved.yellowCards,
           redCards: saved.secondYellow ? 0 : saved.redCards,
         })
@@ -314,6 +326,7 @@ export function useMatchPage({ timeZone } = {}) {
       awayScore: Number.isInteger(protocol.awayScore) ? protocol.awayScore : 0,
       homeTechnicalDefeat: Boolean(protocol.homeTechnicalDefeat),
       awayTechnicalDefeat: Boolean(protocol.awayTechnicalDefeat),
+      notes: protocol.notes || '',
       chiefRefereeId: protocol.chiefReferee?.id ? String(protocol.chiefReferee.id) : '',
       assistantRefereeOneId: protocol.assistantRefereeOne?.id ? String(protocol.assistantRefereeOne.id) : '',
       assistantRefereeTwoId: protocol.assistantRefereeTwo?.id ? String(protocol.assistantRefereeTwo.id) : '',
@@ -335,11 +348,15 @@ export function useMatchPage({ timeZone } = {}) {
 
   async function saveProtocol(asVerified) {
     if (!match.value) return
-    if (!hasSubmittedLineups.value && !canBypassLineupsForProtocol.value) {
+    if (technicalOnly.value && !isTechnicalDefeatDraft.value) {
       protocolError.value = 'Сначала нужно подать обе заявки на матч.'
       return
     }
 
+    if (isTechnicalDefeatDraft.value && !protocolDraft.value.notes.trim()) {
+      protocolError.value = 'Укажите основание технического поражения.'
+      return
+    }
     protocolSaving.value = true
     protocolError.value = ''
     protocolNotice.value = ''
@@ -379,7 +396,10 @@ export function useMatchPage({ timeZone } = {}) {
   function buildProtocolPayload(asVerified) {
     const homeTechnicalDefeat = Boolean(protocolDraft.value.homeTechnicalDefeat)
     const awayTechnicalDefeat = Boolean(protocolDraft.value.awayTechnicalDefeat)
-    for (const { yellowCards, redCards } of protocolDraft.value.playerStats) {
+    for (const { goals, penaltyGoals, missedPenalties, ownGoals, yellowCards, redCards } of protocolDraft.value.playerStats) {
+      if ([goals, penaltyGoals, missedPenalties, ownGoals].some(value => !Number.isInteger(Number(value)) || Number(value) < 0)) {
+        throw new Error('Голы, автоголы и пенальти должны быть целыми неотрицательными числами.')
+      }
       const yellow = Number(yellowCards)
       const red = Number(redCards)
       if (!Number.isInteger(yellow) || !Number.isInteger(red) || yellow < 0 || red < 0 || yellow > 2 || red > 1) {
@@ -390,7 +410,10 @@ export function useMatchPage({ timeZone } = {}) {
     const normalizedStats = protocolDraft.value.playerStats.map((playerStat) => ({
       teamId: playerStat.teamId,
       playerId: playerStat.playerId,
-      goals: normalizeNonNegative(playerStat.goals),
+      goals: normalizeNonNegative(playerStat.goals) + normalizeNonNegative(playerStat.penaltyGoals),
+      penaltyGoals: normalizeNonNegative(playerStat.penaltyGoals),
+      missedPenalties: normalizeNonNegative(playerStat.missedPenalties),
+      ownGoals: normalizeNonNegative(playerStat.ownGoals),
       yellowCards: normalizeNonNegative(playerStat.yellowCards),
       redCards: normalizeNonNegative(playerStat.redCards),
     }))
@@ -423,13 +446,13 @@ export function useMatchPage({ timeZone } = {}) {
       awayScore,
       homeTechnicalDefeat,
       awayTechnicalDefeat,
-      bestPlayerId: null,
+      bestPlayerId: match.value.protocol?.bestPlayerId ?? null,
       chiefRefereeId: protocolDraft.value.chiefRefereeId ? Number(protocolDraft.value.chiefRefereeId) : null,
       assistantRefereeOneId: protocolDraft.value.assistantRefereeOneId ? Number(protocolDraft.value.assistantRefereeOneId) : null,
       assistantRefereeTwoId: protocolDraft.value.assistantRefereeTwoId ? Number(protocolDraft.value.assistantRefereeTwoId) : null,
-      notes: null,
-      startedAt: null,
-      finishedAt: null,
+      notes: protocolDraft.value.notes.trim() || null,
+      startedAt: match.value.protocol?.startedAt ?? null,
+      finishedAt: match.value.protocol?.finishedAt ?? null,
       playerStats: normalizedStats,
     }
   }
@@ -441,9 +464,7 @@ export function useMatchPage({ timeZone } = {}) {
       awayTechnicalDefeat: side === 'away' ? checked : checked ? false : protocolDraft.value.awayTechnicalDefeat,
       playerStats: protocolDraft.value.playerStats.map((playerStat) => ({
         ...playerStat,
-        goals: 0,
-        yellowCards: 0,
-        redCards: 0,
+        ...emptyStats(),
       })),
     }
 
@@ -465,6 +486,9 @@ export function useMatchPage({ timeZone } = {}) {
 
   function hasAnyProtocolStats(playerStat) {
     return Number(playerStat?.goals || 0) > 0
+      || Number(playerStat?.penaltyGoals || 0) > 0
+      || Number(playerStat?.missedPenalties || 0) > 0
+      || Number(playerStat?.ownGoals || 0) > 0
       || Number(playerStat?.yellowCards || 0) > 0
       || Number(playerStat?.redCards || 0) > 0
   }
@@ -481,9 +505,7 @@ export function useMatchPage({ timeZone } = {}) {
       playerId: player.playerId,
       playerName: player.playerName,
       sortOrder: player.sortOrder,
-      goals: 0,
-      yellowCards: 0,
-      redCards: 0,
+      ...emptyStats(),
     }
     protocolDraft.value.playerStats.push(created)
     return created
@@ -497,6 +519,9 @@ export function useMatchPage({ timeZone } = {}) {
       const key = statKey(event.teamId, event.playerId)
       const current = map.get(key) || emptyStats()
       if (event.eventType === 'GOAL' || event.eventType === 'PENALTY_GOAL') current.goals += 1
+      if (event.eventType === 'PENALTY_GOAL') current.penaltyGoals += 1
+      if (event.eventType === 'MISSED_PENALTY') current.missedPenalties += 1
+      if (event.eventType === 'OWN_GOAL') current.ownGoals += 1
       if (event.eventType === 'SECOND_YELLOW_RED') current.secondYellow = true
       if (event.eventType === 'YELLOW_CARD' || event.eventType === 'SECOND_YELLOW_RED') current.yellowCards += 1
       if (event.eventType === 'RED_CARD' || event.eventType === 'SECOND_YELLOW_RED') current.redCards += 1
@@ -512,8 +537,9 @@ export function useMatchPage({ timeZone } = {}) {
 
   function sumGoals(teamId) {
     return protocolDraft.value.playerStats
-      .filter((item) => item.teamId === teamId)
-      .reduce((total, item) => total + normalizeNonNegative(item.goals), 0)
+      .reduce((total, item) => total + (item.teamId === teamId
+        ? normalizeNonNegative(item.goals) + normalizeNonNegative(item.penaltyGoals)
+        : normalizeNonNegative(item.ownGoals)), 0)
   }
 
   function normalizeNonNegative(value) {
@@ -527,7 +553,7 @@ export function useMatchPage({ timeZone } = {}) {
   }
 
   function emptyStats() {
-    return { goals: 0, yellowCards: 0, redCards: 0 }
+    return { goals: 0, penaltyGoals: 0, missedPenalties: 0, ownGoals: 0, yellowCards: 0, redCards: 0 }
   }
 
   function formatPlayerOptionLabel(player) {
@@ -666,7 +692,10 @@ export function useMatchPage({ timeZone } = {}) {
     isVerifiedProtocol,
     canDownloadProtocol,
     canReopenVerifiedProtocol,
+    correctingResult,
+    canCorrectResult,
     showProtocolEditor,
+    technicalOnly,
     isTechnicalDefeatDraft,
     protocolScoreHint,
     loadMatch,

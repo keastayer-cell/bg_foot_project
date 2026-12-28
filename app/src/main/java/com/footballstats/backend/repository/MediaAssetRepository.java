@@ -11,6 +11,13 @@ import java.util.Optional;
 
 public interface MediaAssetRepository extends JpaRepository<MediaAsset, Long> {
 
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("""
+        update MediaAsset a set a.active = false
+        where a.ownerType = :owner and a.ownerId = :id and a.mediaKind = :kind and a.active = true
+        """)
+    int deactivatePrevious(@Param("owner") String owner, @Param("id") Long id, @Param("kind") String kind);
+
     Optional<MediaAsset> findFirstByOwnerTypeAndOwnerIdAndMediaKindAndActiveTrueOrderByIdDesc(
         String ownerType,
         Long ownerId,

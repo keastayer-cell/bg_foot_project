@@ -19,5 +19,12 @@ public interface CupTieRepository extends JpaRepository<CupTie, Long> {
         ORDER BY tie.roundOrder ASC, tie.slotOrder ASC
         """)
     List<CupTie> findAllDetailedByCompetitionId(@Param("competitionId") Long competitionId);
-    void deleteAllByCompetition_Id(Long competitionId);
+    // Detach later rounds before deleting an unconfirmed draw.
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update CupTie t set t.homeSourceTie = null, t.awaySourceTie = null where t.competition.id = :competitionId")
+    void detachDraftSources(@Param("competitionId") Long competitionId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("delete from CupTie t where t.competition.id = :competitionId")
+    void deleteAllByCompetition_Id(@Param("competitionId") Long competitionId);
 }

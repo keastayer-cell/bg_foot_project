@@ -1,16 +1,16 @@
 <template>
   <component
-    :is="card.matchId ? 'router-link' : 'article'"
-    :to="matchTarget"
+    :is="singleMatch ? 'router-link' : 'article'"
+    :to="singleMatch ? matchTarget(card.matchId) : undefined"
     class="playoff-match-card"
     :class="{
       'playoff-match-card-center': center,
       'is-placeholder': !card.matchId,
-      'is-clickable': Boolean(card.matchId),
+      'is-clickable': singleMatch,
       'is-third-place': card.roundKey === 'THIRD_PLACE',
     }"
-    :aria-label="card.matchId ? `Открыть матч: ${card.homeTeamName} — ${card.awayTeamName}` : undefined"
-    :title="card.matchId ? 'Открыть страницу матча' : undefined"
+    :aria-label="singleMatch ? `Открыть матч: ${card.homeTeamName} — ${card.awayTeamName}` : undefined"
+    :title="singleMatch ? 'Открыть страницу матча' : undefined"
   >
     <div class="playoff-match-card-head">
       <span class="playoff-match-card-badge">{{ card.badge }}</span>
@@ -30,7 +30,12 @@
       <span class="muted-text">{{ card.statusLabel }}</span>
       <span v-if="card.tourLabel" class="muted-text">{{ card.tourLabel }}</span>
     </div>
-    <span v-if="card.matchId" class="playoff-match-card-open" aria-hidden="true">Открыть матч →</span>
+    <div v-if="card.matchIds?.length > 1" class="playoff-legs">
+      <RouterLink v-for="(id, index) in card.matchIds" :key="id" :to="matchTarget(id)">
+        Матч {{ index + 1 }} →
+      </RouterLink>
+    </div>
+    <span v-else-if="card.matchId" class="playoff-match-card-open" aria-hidden="true">Открыть матч →</span>
   </component>
 </template>
 
@@ -53,11 +58,25 @@ const props = defineProps({
   },
 })
 
-const matchTarget = computed(() => {
-  if (!props.card.matchId) return undefined
-  return matchPageLocation(props.card.matchId, {
+const singleMatch = computed(() => Boolean(props.card.matchId) && !(props.card.matchIds?.length > 1))
+
+function matchTarget(id) {
+  return matchPageLocation(id, {
     returnContext: 'playoff',
     ...(props.seasonId ? { seasonId: String(props.seasonId) } : {}),
   })
-})
+}
 </script>
+
+<style scoped>
+.playoff-legs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.playoff-legs a { color: var(--brand, currentColor); }
+.playoff-legs a:hover { text-decoration: underline; }
+</style>

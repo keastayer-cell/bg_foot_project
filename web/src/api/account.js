@@ -3,10 +3,10 @@ export function createAccountApi(authorizedRequest) {
     get() {
       return authorizedRequest('/api/account', { method: 'GET' })
     },
-    update({ email, name }) {
+    update({ email, name, currentPassword }) {
       return authorizedRequest('/api/account', {
         method: 'PATCH',
-        body: JSON.stringify({ email, name }),
+        body: JSON.stringify({ email, name, currentPassword }),
       })
     },
     changePassword({ currentPassword, newPassword }) {

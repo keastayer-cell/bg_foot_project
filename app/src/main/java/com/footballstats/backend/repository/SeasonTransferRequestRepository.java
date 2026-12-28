@@ -17,6 +17,25 @@ import jakarta.persistence.LockModeType;
 
 public interface SeasonTransferRequestRepository extends JpaRepository<SeasonTransferRequest, Long> {
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<SeasonTransferRequest> findBySeason_IdAndPlayer_IdAndStatus(
+        Long seasonId, Long playerId, SeasonTransferStatus status);
+
+    @Query("""
+        select r.id from SeasonTransferRequest r
+        where r.id in :ids and (exists (
+            select e.id from FreeAgentEvent e
+            where e.seasonId = r.season.id and e.playerId = r.player.id and e.released = true
+              and e.createdAt >= coalesce(r.approvedAt, r.processedAt, r.requestedAt)
+        ) or exists (
+            select p.id from MatchLineupPlayer p
+            where p.player.id = r.player.id and p.lineup.team.id = r.toTeam.id
+              and p.lineup.match.tour.season.id = r.season.id
+              and p.createdAt >= coalesce(r.approvedAt, r.processedAt, r.requestedAt)
+        ))
+        """)
+    java.util.Set<Long> findBlockedRevocations(@Param("ids") Collection<Long> ids);
+
   @EntityGraph(attributePaths = {"season", "player", "fromTeam", "toTeam"})
   @Query("""
     SELECT request

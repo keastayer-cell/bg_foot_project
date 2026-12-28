@@ -98,14 +98,13 @@
             <div><h4>Безопасность</h4></div>
           </div>
           <div class="access-security-status"><span>Пароль</span><strong>{{ foundUser.mustChangePassword ? 'Ожидает смены' : 'Установлен' }}</strong></div>
-          <p class="access-security-note">Создаёт одноразовую ссылку для нового пароля. Текущий пароль перестанет действовать.</p>
+          <p class="access-security-note">Отправляет ссылку на email пользователя. Текущий пароль перестанет действовать.</p>
           <button class="btn-danger access-reset-button" type="button" @click="$emit('reset-password')">Сбросить пароль</button>
 
           <article v-if="passwordResetResult" class="access-reset-result">
-            <strong>Одноразовая ссылка создана</strong>
-            <p class="admin-reset-password-link">{{ passwordResetLink }}</p>
-            <button class="btn-ghost btn-sm" type="button" @click="$emit('copy-reset-link')">Скопировать ссылку</button>
-            <small>Действует до {{ formatDateTime(passwordResetResult.expiresAt) }}. Передайте ссылку пользователю по безопасному каналу.</small>
+            <strong>Письмо поставлено в очередь</strong>
+            <p>{{ passwordResetResult.email }}</p>
+            <small>Ссылка действует до {{ formatDateTime(passwordResetResult.expiresAt) }}.</small>
           </article>
         </aside>
       </div>
@@ -126,11 +125,10 @@ const props = defineProps({
   hasUsers: { type: Boolean, required: true },
   foundUser: { type: Object, default: null },
   passwordResetResult: { type: Object, default: null },
-  passwordResetLink: { type: String, default: '' },
   formatDateTime: { type: Function, required: true },
 })
 
-defineEmits(['assign-role', 'confirm-replace', 'copy-reset-link', 'find', 'remove-role', 'reset-password', 'start-replace'])
+defineEmits(['assign-role', 'confirm-replace', 'find', 'remove-role', 'reset-password', 'start-replace'])
 
 const rolesCatalog = [
   { code: 'USER', label: 'Пользователь', description: 'Базовый доступ к общим разделам системы.' },

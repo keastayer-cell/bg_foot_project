@@ -1,6 +1,8 @@
 import '../style.css'
 import '../styles/pages/catalog.css'
 import './base.css'
+import './tokens.css'
+import './desktop.css'
 import './tribune.css'
 import './surfaces.css'
 import './public.css'

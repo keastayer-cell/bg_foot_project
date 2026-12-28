@@ -26,7 +26,7 @@ import { useRoute, useRouter } from 'vue-router'
 import CompetitionContextPicker from '../components/CompetitionContextPicker.vue'
 import UiState from '../components/UiState.vue'
 import { useAuth } from '../store/auth'
-import { useCompetitionContext } from '../store/competitionContext'
+import { publicSeasons, useCompetitionContext } from '../store/competitionContext'
 import { createCatalogApi } from '../api/catalog'
 import { createCompetitionsApi } from '../api/competitions'
 const { optionalAuthApiRequest, hasRole } = useAuth(); const api=createCatalogApi(optionalAuthApiRequest); const competitionsApi=createCompetitionsApi(optionalAuthApiRequest)
@@ -39,7 +39,7 @@ async function load(){if(!competitionId.value)return;loading.value=true;error.va
 function openAdjustment(row){adjusting.value=row;adjustment.remaining=Number(row.remaining_matches||0);adjustment.reason='';adjustmentError.value=''}
 async function saveAdjustment(){saving.value=true;adjustmentError.value='';try{await api.adjustDiscipline({competitionId:Number(competitionId.value),playerId:Number(adjusting.value.player_id),teamId:Number(adjusting.value.team_id),oldRemainingMatches:Number(adjusting.value.remaining_matches||0),newRemainingMatches:Number(adjustment.remaining),reason:adjustment.reason});adjusting.value=null;await load()}catch(e){adjustmentError.value=e.message||'Не удалось сохранить решение.'}finally{saving.value=false}}
 function formatDate(value){return new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value))}
-onMounted(async()=>{try{seasons.value=await api.getSeasons(1);selectAvailable(seasons.value,competitions.value);await loadCompetitions()}catch(e){error.value=e.message;loading.value=false}})
+onMounted(async()=>{try{seasons.value = publicSeasons(await api.getSeasons(1));selectAvailable(seasons.value,competitions.value);await loadCompetitions()}catch(e){error.value=e.message;loading.value=false}})
 </script>
 
 <style scoped>
