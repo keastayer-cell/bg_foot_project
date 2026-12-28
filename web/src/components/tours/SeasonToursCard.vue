@@ -29,7 +29,7 @@
             aria-label="Предыдущий тур"
             @click="selectRelativeTour(-1)"
           >
-            ←
+            <UiIcon name="chevron-left" :size="16" />
           </button>
           <strong>{{ selectedTourPosition }}</strong>
           <button
@@ -39,7 +39,7 @@
             aria-label="Следующий тур"
             @click="selectRelativeTour(1)"
           >
-            →
+            <UiIcon name="chevron-right" :size="16" />
           </button>
         </div>
       </div>
@@ -90,6 +90,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { matchPageLocation } from '../../utils/publicUrls'
 

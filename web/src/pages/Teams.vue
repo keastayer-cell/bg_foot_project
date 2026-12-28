@@ -57,7 +57,7 @@
             </div>
             <div class="teams-name">{{ team.name }}</div>
           </div>
-          <span class="catalog-row-link">Состав <span aria-hidden="true">↗</span></span>
+          <span class="catalog-row-link"><span>Состав</span><UiIcon name="chevron-right" :size="14" /></span>
         </RouterLink>
       </div>
     </div>
@@ -78,6 +78,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../components/UiIcon.vue'
 import { inject, computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ClubDirectory from '../tribune/ClubDirectory.vue'

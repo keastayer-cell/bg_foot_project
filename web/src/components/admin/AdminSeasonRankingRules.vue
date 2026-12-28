@@ -63,14 +63,14 @@
             title="Поднять критерий"
             :disabled="index === 0"
             @click="$emit('move', index, -1)"
-          >↑</button>
+          ><UiIcon name="arrow-up" :size="14" /></button>
           <button
             class="icon-button"
             type="button"
             title="Опустить критерий"
             :disabled="index === form.rankingRules.length - 1"
             @click="$emit('move', index, 1)"
-          >↓</button>
+          ><UiIcon name="arrow-down" :size="14" /></button>
         </div>
         <button class="admin-ranking-rule-remove" type="button" title="Убрать критерий" :aria-label="`Убрать приоритет ${index + 1}`" @click="$emit('remove', index)">×</button>
       </div>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 const props = defineProps({
   availableOptions: { type: Function, required: true },
   form: { type: Object, required: true },

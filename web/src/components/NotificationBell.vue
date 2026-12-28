@@ -18,7 +18,7 @@
 
     <section v-if="open" class="notification-popover" aria-label="Уведомления">
       <header class="notification-popover-head">
-        <button v-if="selectedItem" class="notification-back" type="button" @click="selectedItem = null">← Назад</button>
+        <button v-if="selectedItem" class="notification-back" type="button" @click="selectedItem = null"><UiIcon name="arrow-left" :size="14" /><span>Назад</span></button>
         <div v-else>
           <h3>Уведомления</h3>
           <small>{{ counterLabel }}</small>
@@ -60,9 +60,9 @@
             >
               Ознакомился
             </button>
-            <span v-else-if="selectedItem.requiresAcknowledgement" class="notification-acknowledged">✓ Ознакомление подтверждено</span>
+            <span v-else-if="selectedItem.requiresAcknowledgement" class="notification-acknowledged"><UiIcon name="check" :size="14" /><span>Ознакомление подтверждено</span></span>
             <button v-if="selectedItem.actionUrl" class="notification-open-action" type="button" @click="openAction(selectedItem)">
-              {{ notificationActionLabel(selectedItem) }} →
+              <span>{{ notificationActionLabel(selectedItem) }}</span><UiIcon name="chevron-right" :size="14" />
             </button>
             <span v-if="!selectedItem.requiresAcknowledgement && !selectedItem.actionUrl" class="notification-reader__status">Уведомление прочитано</span>
           </footer>
@@ -91,7 +91,7 @@
                 <span>{{ item.summary || plainText(item.body) }}</span>
               </span>
               <svg v-if="desktop" class="notice-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>
-              <span v-else class="notification-view">Просмотр →</span>
+              <span v-else class="notification-view"><span>Просмотр</span><UiIcon name="chevron-right" :size="14" /></span>
             </button>
           </article>
         </div>
@@ -99,9 +99,9 @@
         <footer v-if="totalElements" class="notification-popover-footer">
           <span>{{ pageStart }}–{{ pageEnd }} из {{ totalElements }}</span>
           <div class="notification-pagination" v-if="!desktop || totalPages > 1">
-            <button type="button" aria-label="Предыдущая страница" :disabled="pageNumber === 0 || loading" @click="changePage(pageNumber - 1)">←</button>
+            <button type="button" aria-label="Предыдущая страница" :disabled="pageNumber === 0 || loading" @click="changePage(pageNumber - 1)"><UiIcon name="chevron-left" :size="14" /></button>
             <span>{{ pageNumber + 1 }} / {{ Math.max(totalPages, 1) }}</span>
-            <button type="button" aria-label="Следующая страница" :disabled="pageNumber + 1 >= totalPages || loading" @click="changePage(pageNumber + 1)">→</button>
+            <button type="button" aria-label="Следующая страница" :disabled="pageNumber + 1 >= totalPages || loading" @click="changePage(pageNumber + 1)"><UiIcon name="chevron-right" :size="14" /></button>
           </div>
           <button type="button" :disabled="loading" @click="reloadNotifications">Обновить</button>
         </footer>
@@ -111,6 +111,7 @@
 </template>
 
 <script setup>
+import UiIcon from './UiIcon.vue'
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { createNotificationsApi } from '../api/notifications'

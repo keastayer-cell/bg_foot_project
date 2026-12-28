@@ -5,7 +5,7 @@
       <select id="admin-section-select" :value="activeTab" @change="selectFromMenu">
         <optgroup v-for="group in groups" :key="group.id" :label="group.title">
           <option v-for="tab in group.items" :key="tab.id" :value="tab.id">
-            {{ tab.label }}{{ tab.external ? ' ↗' : '' }}
+            {{ tab.label }}
           </option>
         </optgroup>
       </select>
@@ -26,7 +26,7 @@
             @click="$emit('select', tab.id)"
           >
             <span>{{ tab.label }}</span>
-            <span v-if="tab.external" class="admin-navigation-external" aria-hidden="true">↗</span>
+            <UiIcon v-if="tab.external" name="external-link" :size="12" class="admin-navigation-external" />
           </button>
         </div>
       </section>
@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import UiIcon from './UiIcon.vue'
 const props = defineProps({
   groups: {
     type: Array,

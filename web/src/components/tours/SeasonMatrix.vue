@@ -31,7 +31,7 @@
               'matrix-score-empty': !cell.isSelf && !cell.results.length,
             }"
           >
-            <span v-if="cell.isSelf" class="matrix-ball" aria-hidden="true">⚽</span>
+            <span v-if="cell.isSelf" class="matrix-ball" aria-hidden="true">—</span>
             <template v-else-if="cell.results.length">
               <component
                 v-for="result in cell.results"

@@ -16,7 +16,7 @@
         <header class="dashboard-group-head"><p>{{ group.kicker }}</p><h4>{{ group.title }}</h4><span>{{ group.description }}</span></header>
         <div class="dashboard-grid">
           <component :is="task.path ? 'a' : 'button'" v-for="task in group.tasks" :key="task.key" class="dashboard-task" :class="{ 'is-clear': task.count === 0, 'has-tasks': task.count > 0 }" :href="task.path ? router.resolve(task.path).href : undefined" type="button" @click="!task.path && $emit('open-task', { tab: task.adminTab, seasonId, competitionId })">
-            <span>{{ taskLabels[task.key] || task.label }}</span><strong>{{ task.count }}</strong><small aria-hidden="true">→</small>
+            <span>{{ taskLabels[task.key] || task.label }}</span><strong>{{ task.count }}</strong><small aria-hidden="true"><UiIcon name="chevron-right" :size="14" /></small>
           </component>
         </div>
       </section>
@@ -25,6 +25,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiState from '../UiState.vue'

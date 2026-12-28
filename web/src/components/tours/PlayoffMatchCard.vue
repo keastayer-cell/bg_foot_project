@@ -32,14 +32,15 @@
     </div>
     <div v-if="card.matchIds?.length > 1" class="playoff-legs">
       <RouterLink v-for="(id, index) in card.matchIds" :key="id" :to="matchTarget(id)">
-        Матч {{ index + 1 }} →
+        <span>Матч {{ index + 1 }}</span><UiIcon name="chevron-right" :size="13" />
       </RouterLink>
     </div>
-    <span v-else-if="card.matchId" class="playoff-match-card-open" aria-hidden="true">Открыть матч →</span>
+    <span v-else-if="card.matchId" class="playoff-match-card-open" aria-hidden="true"><span>Открыть матч</span><UiIcon name="chevron-right" :size="13" /></span>
   </component>
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 import { computed } from 'vue'
 import { matchPageLocation } from '../../utils/publicUrls'
 

@@ -13,7 +13,7 @@
     <article class="card match-screen" v-else-if="match">
       <div class="match-topbar">
         <div class="match-topbar-actions">
-          <router-link class="btn-ghost" :to="backLinkTarget">{{ backLinkArrowLabel }}</router-link>
+          <router-link class="btn-ghost match-back-link" :to="backLinkTarget"><UiIcon name="arrow-left" :size="14" /><span>{{ backLinkArrowLabel }}</span></router-link>
           <button v-if="canDownloadProtocol" class="btn-ghost" type="button" @click="downloadProtocolPdf" :disabled="downloadingProtocolPdf">
             {{ downloadingProtocolPdf ? 'Подготовка PDF...' : 'Скачать протокол PDF' }}
           </button>
@@ -69,7 +69,7 @@
             <template v-if="showProtocolEditor">
               <span v-for="field in scoringFields" :key="field.key" class="lineup-stat-heading" :title="field.label">{{ field.short }}</span>
             </template>
-            <span v-else class="lineup-stat-heading goals-heading" title="Голы">⚽</span>
+            <span v-else class="lineup-stat-heading goals-heading" title="Голы"><UiIcon name="ball" :size="14" /></span>
             <span class="lineup-stat-heading yellow-heading" title="Желтые карточки"><span class="heading-card"></span></span>
             <span class="lineup-stat-heading red-heading" title="Красные карточки"><span class="heading-card"></span></span>
           </div>
@@ -95,7 +95,7 @@
                       </strong>
                     </template>
                   </template>
-                  <span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
+                  <span v-if="player.isGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span>
                   <span v-if="player.suspended" class="player-suspension-badge" :title="player.suspensionReason || 'Игрок дисквалифицирован'">Дискв.</span>
                 </div>
               </div>
@@ -150,7 +150,7 @@
                     :title="`Голы: ${savedStatsFor(lineup.teamId, player.playerId).goals}`"
                     :aria-label="`Голы: ${savedStatsFor(lineup.teamId, player.playerId).goals}`"
                   >
-                    <span class="soccer-ball">⚽</span>
+                    <span class="soccer-ball"><UiIcon name="ball" :size="15" /></span>
                     <span v-if="savedStatsFor(lineup.teamId, player.playerId).goals > 1" class="stat-count-badge">{{ savedStatsFor(lineup.teamId, player.playerId).goals }}</span>
                   </span>
                 </span>
@@ -410,6 +410,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../components/UiIcon.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { useMatchPage } from '../composables/useMatchPage.js'
 

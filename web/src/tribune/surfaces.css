@@ -78,7 +78,8 @@
   font-size: .85rem; color: var(--muted);
 }
 .variant-4 .section-wrap .catalog-toolbar { padding-block: 15px; }
-.variant-4 .catalog-page .catalog-row-link { font: 550 .85rem 'Golos Text',sans-serif; color: var(--brand); }
+.variant-4 .catalog-page .catalog-row-link { display: inline-flex; align-items: center; gap: 4px; font: 550 .85rem 'Golos Text',sans-serif; color: var(--brand); }
+.variant-4 .goalkeeper-badge { border-color: #c7d1e5; background: #edf1f8; color: var(--brand); }
 .variant-4 .catalog-page .catalog-row-link span { margin-left: 4px; }
 .variant-4 .section-wrap :is(.teams-row,.players-row,.season-transfer-item,.team-profile-history-row) {
   background: white; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink);

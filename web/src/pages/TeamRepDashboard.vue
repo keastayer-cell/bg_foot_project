@@ -140,7 +140,7 @@
       <div v-else class="team-rep-player-list">
         <article class="team-rep-player-item" v-for="player in displayedTeamPlayers" :key="player.id">
           <div class="team-rep-player-main">
-            <strong>{{ player.fullName }}<span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span></strong>
+            <strong>{{ player.fullName }}<span v-if="player.isGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span></strong>
             <small v-if="selectedSeasonId && player.selectedForSeason" class="muted-text">
               {{ player.admitted ? 'Допущен' : selectedSeasonSummary?.applicationStatus === 'SUBMITTED' ? 'На проверке' : 'Без допуска' }}
             </small>
@@ -184,7 +184,7 @@
         <div v-else class="incoming-transfer-list">
           <article class="incoming-transfer-item" v-for="request in incomingTransfersSummary.requests" :key="request.id">
             <div class="incoming-transfer-main">
-              <strong>{{ request.playerName }}<span v-if="request.playerGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span></strong>
+              <strong>{{ request.playerName }}<span v-if="request.playerGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span></strong>
               <p class="muted-text">{{ request.toTeamName }} хочет забрать игрока из вашей команды</p>
               <p class="muted-text">Заявка создана: {{ formatDateTime(request.requestedAt) }}</p>
               <p v-if="request.requestComment" class="muted-text">Комментарий: {{ request.requestComment }}</p>

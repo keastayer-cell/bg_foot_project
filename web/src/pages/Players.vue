@@ -35,15 +35,14 @@
     </div>
 
     <div class="catalog-surface" v-if="!loading && !errorText && players.length">
-      <div class="players-table-head"><span>№</span><span>Игрок</span><span>Команда</span><span /></div>
+      <div class="players-table-head"><span>№</span><span>Игрок</span><span>Команда</span></div>
       <div class="players-list">
         <article class="players-row" v-for="(player, index) in players" :key="player.id">
           <span class="players-number">{{ String(pageNum * pageSize + index + 1).padStart(2, '0') }}</span>
           <button class="players-name-btn" type="button" @click="openPlayerPage(player)">
-            <span>{{ player.name }}</span><span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
+            <span>{{ player.name }}</span><span v-if="player.isGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span>
           </button>
           <span class="players-birth-meta">{{ player.currentTeamName || '—' }}</span>
-          <span class="catalog-row-link" aria-hidden="true">↗</span>
         </article>
       </div>
     </div>
@@ -74,7 +73,7 @@
     <div v-if="showPlayerModal" class="profile-backdrop" @click.self="closePlayerModal" @keydown.esc.stop="closePlayerModal" @keydown.tab="trapProfileFocus">
       <article ref="profileDialog" class="player-profile" role="dialog" aria-modal="true" aria-labelledby="player-profile-title" tabindex="-1">
         <header class="profile-heading">
-          <div class="profile-heading-copy"><span class="profile-kicker">Профиль игрока</span><button v-if="returnToHall" class="profile-return" type="button" @click="closePlayerModal">← Назад в Зал славы</button></div>
+          <div class="profile-heading-copy"><span class="profile-kicker">Профиль игрока</span><button v-if="returnToHall" class="profile-return" type="button" @click="closePlayerModal"><UiIcon name="arrow-left" :size="13" /><span>Назад в Зал славы</span></button></div>
           <button ref="profileClose" class="profile-close" type="button" aria-label="Закрыть карточку игрока" @click="closePlayerModal">×</button>
         </header>
 
@@ -127,6 +126,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../components/UiIcon.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiState from '../components/UiState.vue'
@@ -382,7 +382,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.players-table-head, .players-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 210px 16px; align-items: center; gap: 14px; padding: 0 20px; }
+.players-table-head, .players-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 210px; align-items: center; gap: 14px; padding: 0 20px; }
 .players-table-head { min-height: 38px; color: var(--muted); font-size: .62rem; border-bottom: 1px solid rgba(124, 163, 255, .15); background: rgba(124, 163, 255, .035); }
 .players-row { min-height: 58px; border-bottom: 1px solid rgba(124, 163, 255, .1); }
 .players-row:last-child { border-bottom: 0; }
@@ -391,17 +391,16 @@ onMounted(async () => {
 .players-name-btn { min-height: 44px; min-width: 0; border: 0; background: transparent; color: var(--text); font-size: .8rem; font-weight: 700; padding: 8px 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
 .players-name-btn:hover { color: var(--brand); }
 .profile-heading-copy { display: grid; gap: 5px; }
-.profile-return { width: max-content; padding: 0; border: 0; background: transparent; color: #8da7df; font: inherit; font-size: .65rem; cursor: pointer; }
+.profile-return { display: inline-flex; align-items: center; gap: 5px; width: max-content; padding: 0; border: 0; background: transparent; color: #8da7df; font: inherit; font-size: .65rem; cursor: pointer; }
 .profile-return:hover { color: var(--brand); }
 .players-birth-meta { color: var(--muted); font-size: .7rem; }
 .goalkeeper-icon { margin-left: 6px; font-size: .9em; }
 @media (max-width: 640px) {
   .players-table-head { display: none; }
-  .players-row { grid-template-columns: 24px minmax(0, 1fr) 14px; gap: 0 8px; padding: 8px 12px; }
+  .players-row { grid-template-columns: 24px minmax(0, 1fr); gap: 0 8px; padding: 8px 12px; }
   .players-number { grid-column: 1; grid-row: 1 / 3; }
   .players-name-btn { grid-column: 2; grid-row: 1; }
   .players-birth-meta { grid-column: 2; grid-row: 2; padding-bottom: 4px; }
-  .players-row > .catalog-row-link { grid-column: 3; grid-row: 1 / 3; }
 }
 
 .profile-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(3, 7, 20, .78); backdrop-filter: blur(5px); }

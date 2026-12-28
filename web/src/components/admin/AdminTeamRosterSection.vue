@@ -40,7 +40,7 @@
         <div class="admin-player-manage-copy">
           <strong>
             {{ player.fullName }}
-            <span v-if="player.isGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span>
+            <span v-if="player.isGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span>
           </strong>
           <span class="muted-text">В команде с {{ formatDateOnly(player.inTeamSince) }}</span>
         </div>

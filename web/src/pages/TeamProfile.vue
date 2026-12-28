@@ -1,7 +1,7 @@
 <template>
   <section class="section-wrap team-profile-page catalog-page">
     <div class="team-profile-backline">
-      <RouterLink class="btn-ghost team-profile-back" :to="backLocation">← {{ backLabel }}</RouterLink>
+      <RouterLink class="btn-ghost team-profile-back" :to="backLocation"><UiIcon name="arrow-left" :size="14" /><span>{{ backLabel }}</span></RouterLink>
     </div>
 
     <article v-if="loading" class="card team-profile-state">
@@ -181,6 +181,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../components/UiIcon.vue'
 import { inject, computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useAuth } from '../store/auth'

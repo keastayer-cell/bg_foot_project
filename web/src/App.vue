@@ -100,12 +100,11 @@
                 :aria-label="showPassword ? 'Скрыть пароль' : 'Показать пароль'"
                 @click="showPassword = !showPassword"
               >
-                <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
                   <circle cx="12" cy="12" r="3"/>
                   <path v-if="showPassword" d="M3 3l18 18"/>
                 </svg>
-                <template v-else>{{ showPassword ? '🙈' : '👁' }}</template>
               </button>
             </div>
             <button v-if="desktop && authMode === 'login'" type="button" class="auth-forgot-link"

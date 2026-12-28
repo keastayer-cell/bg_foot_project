@@ -44,13 +44,13 @@
           <article v-for="request in overview.requests" :key="request.id" class="transfer-journal-row">
             <div class="transfer-player-cell">
               <small>Игрок</small>
-              <strong>{{ request.playerName }} <span v-if="request.playerGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span></strong>
+              <strong>{{ request.playerName }} <span v-if="request.playerGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span></strong>
 
             </div>
             <div class="transfer-route-cell">
               <small>Переход</small>
               <span>{{ request.fromTeamName }}</span>
-              <b aria-hidden="true">→</b>
+              <UiIcon name="arrow-right" :size="13" class="transfer-route-arrow" />
               <strong>{{ request.toTeamName }}</strong>
             </div>
             <div class="transfer-status-cell">
@@ -138,6 +138,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../components/UiIcon.vue'
 import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SearchableSelect from '../components/SearchableSelect.vue'

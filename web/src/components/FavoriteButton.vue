@@ -1,9 +1,11 @@
 <template>
   <button v-if="isAuthenticated" class="btn-ghost favorite-button" :class="{ 'is-favorite': active }" type="button" :disabled="loading" @click="toggle">
-    {{ active ? '★ В избранном' : '☆ В избранное' }}
+    <UiIcon name="star" :size="14" :filled="active" />
+    <span>{{ active ? 'В избранном' : 'В избранное' }}</span>
   </button>
 </template>
 <script setup>
+import UiIcon from './UiIcon.vue'
 import { onMounted, ref, watch } from 'vue'
 import { useAuth } from '../store/auth'
 const props = defineProps({ type: { type: String, required: true }, targetId: { type: [String, Number], required: true } })
@@ -27,5 +29,5 @@ onMounted(() => void refresh())
 watch(() => props.targetId, () => void refresh())
 </script>
 <style scoped>
-.favorite-button.is-favorite{border-color:rgba(255,205,84,.5);background:rgba(255,205,84,.1);color:#ffd76a}
+.favorite-button{display:inline-flex;align-items:center;gap:6px}.favorite-button.is-favorite{border-color:rgba(255,205,84,.5);background:rgba(255,205,84,.1);color:#ffd76a}
 </style>

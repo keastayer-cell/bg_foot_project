@@ -135,18 +135,18 @@ export function useMatchPage({ timeZone } = {}) {
 
   const backLinkArrowLabel = computed(() => {
     if (returnContext.value === 'playoff') {
-      return '← В сетку плей-офф'
+      return 'В сетку плей-офф'
     }
     if (returnContext.value === 'tours') {
-      return '← К выбранному туру'
+      return 'К выбранному туру'
     }
     if (returnContext.value === 'matrix') {
-      return '← В шахматку'
+      return 'В шахматку'
     }
     if (returnContext.value === 'team-profile') {
-      return '← В профиль команды'
+      return 'В профиль команды'
     }
-    return '← На главную'
+    return 'На главную'
   })
 
   const savedStatsMap = computed(() => buildSavedStatsMap(match.value?.protocol?.events || []))

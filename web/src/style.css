@@ -456,11 +456,64 @@ a {
 }
 
 .password-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	min-width: 52px;
 	height: 52px;
 	padding: 0;
 	font-size: 1.1rem;
 	line-height: 1;
+}
+
+.password-toggle svg {
+	width: 20px;
+	height: 20px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.ui-icon {
+	display: inline-block;
+	flex-shrink: 0;
+	vertical-align: middle;
+}
+
+.goalkeeper-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-left: 6px;
+	padding: 1px 5px;
+	border: 1px solid rgba(124, 163, 255, 0.34);
+	border-radius: 2px;
+	background: rgba(124, 163, 255, 0.14);
+	color: #d6e4ff;
+	font-family: var(--body-font, 'Golos Text', sans-serif);
+	font-size: 0.65rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	line-height: 1.3;
+	text-transform: uppercase;
+	vertical-align: middle;
+	flex-shrink: 0;
+}
+
+.inline-icon-btn,
+.match-back-link,
+.team-profile-back,
+.notification-back,
+.notification-acknowledged,
+.notification-open-action,
+.notification-view,
+.playoff-match-card-open,
+.playoff-legs a {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 }
 
 .auth-actions-row {

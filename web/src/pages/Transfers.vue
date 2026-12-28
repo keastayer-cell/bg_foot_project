@@ -39,7 +39,7 @@
 
       <div class="season-transfer-list" v-if="transfers.length">
         <article class="season-transfer-item" v-for="transfer in transfers" :key="transfer.id">
-          <span class="transfer-cell transfer-player">{{ transfer.playerName }}<span v-if="transfer.playerGoalkeeper" class="goalkeeper-icon" aria-label="Вратарь" title="Вратарь">🧤</span></span>
+          <span class="transfer-cell transfer-player">{{ transfer.playerName }}<span v-if="transfer.playerGoalkeeper" class="goalkeeper-badge" aria-label="Вратарь" title="Вратарь">ВР</span></span>
           <span class="transfer-cell transfer-team" data-label="Откуда">{{ transfer.fromTeamName }}</span>
           <span class="transfer-cell transfer-team transfer-team-target" data-label="Куда">{{ transfer.toTeamName }}</span>
           <span class="transfer-cell transfer-request-date">{{ formatDateOnly(transfer.requestedDate || transfer.requestedAt) }}</span>

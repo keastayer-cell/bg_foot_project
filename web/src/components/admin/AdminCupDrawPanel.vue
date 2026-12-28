@@ -33,8 +33,8 @@
             <span class="cup-seeding-number">{{ index + 1 }}</span>
             <strong>{{ teamName(teamId) }}</strong>
             <div class="cup-seeding-actions">
-              <button class="icon-button" type="button" title="Поднять команду" :disabled="busy || index === 0" @click="$emit('move-team', index, -1)">↑</button>
-              <button class="icon-button" type="button" title="Опустить команду" :disabled="busy || index === drawOrder.length - 1" @click="$emit('move-team', index, 1)">↓</button>
+              <button class="icon-button" type="button" title="Поднять команду" aria-label="Поднять команду" :disabled="busy || index === 0" @click="$emit('move-team', index, -1)"><UiIcon name="arrow-up" :size="14" /></button>
+              <button class="icon-button" type="button" title="Опустить команду" aria-label="Опустить команду" :disabled="busy || index === drawOrder.length - 1" @click="$emit('move-team', index, 1)"><UiIcon name="arrow-down" :size="14" /></button>
             </div>
           </div>
         </div>
@@ -92,6 +92,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 import { computed } from 'vue'
 
 const props = defineProps({

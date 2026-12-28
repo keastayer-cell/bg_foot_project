@@ -19,7 +19,7 @@
         :disabled="disabled"
         @click="toggleDropdown"
       >
-        <span class="searchable-select-chevron">▾</span>
+        <span class="searchable-select-chevron"><UiIcon name="chevron-down" :size="14" /></span>
       </button>
     </div>
 
@@ -36,7 +36,7 @@
           :disabled="option.disabled"
           @click="selectOption(option)"
         >
-          <span v-if="multiple" class="searchable-select-option-check">{{ isOptionSelected(option.value) ? '✓' : '' }}</span>
+          <span v-if="multiple" class="searchable-select-option-check"><UiIcon v-if="isOptionSelected(option.value)" name="check" :size="13" /></span>
           <span class="searchable-select-option-label">{{ option.label }}</span>
           <span v-if="option.caption" class="searchable-select-option-caption">{{ option.caption }}</span>
         </button>
@@ -50,6 +50,7 @@
 </template>
 
 <script setup>
+import UiIcon from './UiIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 const props = defineProps({

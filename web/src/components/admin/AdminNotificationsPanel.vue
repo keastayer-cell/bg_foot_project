@@ -118,9 +118,9 @@
       <nav v-if="history.totalElements" class="notification-history-pagination" aria-label="Страницы истории рассылок">
         <span>{{ history.pageNumber * PAGE_SIZE + 1 }}–{{ Math.min((history.pageNumber + 1) * PAGE_SIZE, history.totalElements) }} из {{ history.totalElements }}</span>
         <div>
-          <button type="button" :disabled="loading || history.pageNumber === 0" @click="loadHistory(history.pageNumber - 1)">← Назад</button>
+          <button type="button" class="inline-icon-btn" aria-label="← Назад" :disabled="loading || history.pageNumber === 0" @click="loadHistory(history.pageNumber - 1)"><UiIcon name="chevron-left" :size="14" /><span>Назад</span></button>
           <span aria-live="polite">{{ history.pageNumber + 1 }} / {{ Math.max(history.totalPages, 1) }}</span>
-          <button type="button" :disabled="loading || history.pageNumber + 1 >= history.totalPages" @click="loadHistory(history.pageNumber + 1)">Далее →</button>
+          <button type="button" class="inline-icon-btn" aria-label="Далее →" :disabled="loading || history.pageNumber + 1 >= history.totalPages" @click="loadHistory(history.pageNumber + 1)"><span>Далее</span><UiIcon name="chevron-right" :size="14" /></button>
         </div>
       </nav>
       <div v-if="!loading && !error && !history.totalElements" class="admin-record-placeholder"><span>↳</span><span>Оповещения ещё не создавались.</span></div>
@@ -129,6 +129,7 @@
 </template>
 
 <script setup>
+import UiIcon from '../UiIcon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { createNotificationsApi } from '../../api/notifications'
 import { useAuth } from '../../store/auth'
