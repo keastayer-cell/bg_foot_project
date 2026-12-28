@@ -8,6 +8,7 @@
       :authenticated="isAuthenticated"
       :team-label="isTeamRep ? teamRepLabel : ''"
       :show-admin="canSeeAdmin()"
+      :show-team-rep="isTeamRep"
       :show-api="canSeeApiExplorer()"
     />
 
@@ -32,17 +33,12 @@
     <div v-if="authModalOpen" class="modal-backdrop" @click.self="closeAuthModal">
       <article ref="authDialogElement" class="card auth-modal auth-dialog" role="dialog" aria-modal="true" :aria-label="authMode === 'forgot' ? 'Восстановление доступа' : 'Авторизация'" @keydown="handleDialogKeys">
         <div class="toolbar auth-modal-head">
-          <div v-if="desktop" class="auth-brand">
+          <div class="auth-brand">
             <img :src="emblem" alt="" width="34" height="34" />
             Футбол Богородск
           </div>
-          <div v-else class="auth-modal-title-block">
-            <span class="auth-modal-kicker">Личный кабинет</span>
-            <h3 class="section-title">{{ authMode === 'forgot' ? 'Восстановление доступа' : 'Авторизация' }}</h3>
-          </div>
           <button class="btn-ghost auth-modal-close" type="button" aria-label="Закрыть" @click="closeAuthModal">
-            <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
-            <template v-else>Закрыть</template>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
           </button>
         </div>
 
@@ -107,18 +103,9 @@
                 </svg>
               </button>
             </div>
-            <button v-if="desktop && authMode === 'login'" type="button" class="auth-forgot-link"
+            <button v-if="authMode === 'login'" type="button" class="auth-forgot-link"
               @click="openForgotPassword">Забыли пароль?</button>
           </div>
-
-          <button
-            v-if="!desktop && authMode === 'login'"
-            class="auth-forgot-link"
-            type="button"
-            @click="openForgotPassword"
-          >
-            Забыли пароль?
-          </button>
 
           <p class="error-text" v-if="authError">{{ authError }}</p>
           <p class="success-text" v-if="authOk">{{ authOk }}</p>
@@ -134,7 +121,7 @@
         </form>
 
         <form v-else class="auth-form" @submit.prevent="submitForgotPassword">
-          <h2 v-if="desktop" class="auth-recovery-title">Восстановление доступа</h2>
+          <h2 class="auth-recovery-title">Восстановление доступа</h2>
           <p class="auth-forgot-description">
             Укажите email аккаунта. Если он зарегистрирован, мы отправим ссылку для создания нового пароля.
           </p>

@@ -181,14 +181,15 @@ test('keeps guest notification read state and allows reopening it', async ({ pag
 test('logs in through the real authorization form', async ({ page }) => {
   await mockBackend(page)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Войти / Регистрация' }).click()
+  const loginName = page.viewportSize().width <= 640 ? 'Войти' : 'Войти / Регистрация'
+  await page.getByRole('banner').getByRole('button', { name: loginName, exact: true }).click()
   await page.getByLabel('Email').fill('user@example.com')
   await page.locator('input[type="password"]').fill('secret12')
 
   const loginRequest = page.waitForRequest(
     (request) => request.url().endsWith('/api/auth/login') && request.method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Войти', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Войти', exact: true }).click()
 
   expect(await loginRequest.then((request) => request.postDataJSON())).toEqual({
     email: 'user@example.com',
@@ -303,7 +304,7 @@ test('opens the team representative dashboard', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/team-rep-dashboard$/)
   await expect(page.getByRole('heading', { name: 'Кабинет сезонных заявок команды' })).toBeVisible()
-  await expect(page.getByText('Alpha', { exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByText('Alpha', { exact: true })).toBeVisible()
 })
 
 test('opens a public match after the page decomposition', async ({ page }) => {

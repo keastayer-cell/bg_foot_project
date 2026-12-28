@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openLeagueNavigation } from './helpers/navigation.js'
 
 const publicRoutes = ['/', '/league', '/transfers', '/players', '/teams']
 
@@ -41,6 +42,9 @@ test.beforeEach(async ({ page }, testInfo) => {
 test('public pages use the device viewport without horizontal overflow', async ({ page }) => {
   for (const route of publicRoutes) {
     await page.goto(route)
+    await expect(page.getByRole('banner')).toBeVisible()
+    await expect(page.getByRole('main')).toBeVisible()
+    await page.waitForLoadState('networkidle')
 
     const layout = await page.evaluate(() => ({
       viewportWidth: window.innerWidth,
@@ -65,10 +69,17 @@ test('catalog filters stay compact on mobile', async ({ page }) => {
 test('primary mobile navigation and player rows are touch friendly', async ({ page }) => {
   await page.goto('/players')
 
-  const navLinks = page.locator('.topnav a')
-  for (let index = 0; index < await navLinks.count(); index += 1) {
-    expect((await navLinks.nth(index).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  const nav = await openLeagueNavigation(page)
+  const navLinks = nav.getByRole('link')
+  await expect(navLinks).toHaveCount(6)
+  for (const link of await navLinks.all()) {
+    await expect(link).toBeVisible()
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
   }
+  const collapse = nav.getByRole('button', { name: 'Свернуть', exact: true })
+  expect((await collapse.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await collapse.click()
+  await expect(nav.getByRole('link', { name: 'О лиге' })).toBeHidden()
 
   const playerButton = page.getByRole('button', { name: 'Тестовый игрок' })
   await expect(playerButton).toBeVisible()

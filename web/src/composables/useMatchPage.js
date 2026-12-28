@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import { useAuth } from '../store/auth'
 import { createMatchesApi } from '../api/matches'
 import { useMatchLineups } from './useMatchLineups'
+import { useMatchDrafts } from './useMatchDrafts'
 import { stripTeamSuffix } from '../utils/matchPresentation'
 
 export function useMatchPage({ timeZone } = {}) {
@@ -52,6 +53,12 @@ export function useMatchPage({ timeZone } = {}) {
     user,
     hasRole,
     api: matchesApi,
+    drafts: {
+      opened: (teamId) => drafts?.openRosterDraft(teamId),
+      closed: () => drafts?.closeRosterDraft(),
+      scope: (teamId) => drafts?.rosterScope(teamId),
+      saved: (scope) => drafts?.rosterSaved(scope),
+    },
     clearPageError: () => {
       pageError.value = ''
     },
@@ -192,6 +199,19 @@ export function useMatchPage({ timeZone } = {}) {
     return 'Голы указывайте без пенальти. П+ — забитый пенальти, П− — промах, АГ — автогол в пользу соперника. Серию после матча сюда не включайте.'
   })
 
+  const drafts = useMatchDrafts({
+    match,
+    user,
+    hasRole,
+    protocolDraft,
+    showProtocolEditor,
+    correctingResult,
+    canEditLineup,
+    activeLineupForModal,
+    selectedStarterPlayerIds,
+    selectedSubstitutePlayerIds,
+  })
+
   watch(
     () => route.params.id,
     async (matchId) => {
@@ -291,11 +311,13 @@ export function useMatchPage({ timeZone } = {}) {
       chiefRefereeId: '',
       assistantRefereeOneId: '',
       assistantRefereeTwoId: '',
+      bestPlayerId: null,
       playerStats: [],
     }
   }
 
   function syncProtocolDraft(payload) {
+    drafts?.beginServerSync()
     correctingResult.value = false
     const protocol = payload?.protocol || {}
     const nextPlayerStats = []
@@ -327,6 +349,7 @@ export function useMatchPage({ timeZone } = {}) {
       homeTechnicalDefeat: Boolean(protocol.homeTechnicalDefeat),
       awayTechnicalDefeat: Boolean(protocol.awayTechnicalDefeat),
       notes: protocol.notes || '',
+      bestPlayerId: protocol.bestPlayerId ?? null,
       chiefRefereeId: protocol.chiefReferee?.id ? String(protocol.chiefReferee.id) : '',
       assistantRefereeOneId: protocol.assistantRefereeOne?.id ? String(protocol.assistantRefereeOne.id) : '',
       assistantRefereeTwoId: protocol.assistantRefereeTwo?.id ? String(protocol.assistantRefereeTwo.id) : '',
@@ -334,10 +357,12 @@ export function useMatchPage({ timeZone } = {}) {
     }
     protocolError.value = ''
     protocolNotice.value = ''
+    drafts?.endServerSync()
   }
 
   function resetProtocolDraft() {
     if (match.value) {
+      drafts?.clearProtocolDraft()
       syncProtocolDraft(match.value)
       return
     }
@@ -364,6 +389,7 @@ export function useMatchPage({ timeZone } = {}) {
     try {
       const payload = buildProtocolPayload(asVerified)
       const response = await matchesApi.saveProtocol(match.value.id, payload)
+      drafts?.clearProtocolDraft()
       match.value = response
       syncProtocolDraft(response)
       protocolNotice.value = asVerified ? 'Протокол подтвержден.' : 'Протокол сохранен.'
@@ -446,7 +472,7 @@ export function useMatchPage({ timeZone } = {}) {
       awayScore,
       homeTechnicalDefeat,
       awayTechnicalDefeat,
-      bestPlayerId: match.value.protocol?.bestPlayerId ?? null,
+      bestPlayerId: protocolDraft.value.bestPlayerId ? Number(protocolDraft.value.bestPlayerId) : null,
       chiefRefereeId: protocolDraft.value.chiefRefereeId ? Number(protocolDraft.value.chiefRefereeId) : null,
       assistantRefereeOneId: protocolDraft.value.assistantRefereeOneId ? Number(protocolDraft.value.assistantRefereeOneId) : null,
       assistantRefereeTwoId: protocolDraft.value.assistantRefereeTwoId ? Number(protocolDraft.value.assistantRefereeTwoId) : null,
@@ -659,7 +685,26 @@ export function useMatchPage({ timeZone } = {}) {
   }
 
 
+  async function restoreSavedRoster(teamId) {
+    if (!activeLineupForModal.value || String(activeLineupForModal.value.teamId) !== String(teamId)) {
+      await openAddPlayerModal(teamId)
+    }
+    const removed = drafts.restoreRosterDraft()
+    if (removed > 0) {
+      lineupErrors.value = {
+        ...lineupErrors.value,
+        [teamId]: 'Часть игроков из черновика больше недоступна и не была восстановлена.',
+      }
+    }
+  }
+
   return {
+    pendingProtocolDraft: drafts.pendingProtocolDraft,
+    pendingRosterDrafts: drafts.pendingRosterDrafts,
+    restoreProtocolDraft: drafts.restoreProtocolDraft,
+    discardProtocolDraft: drafts.discardProtocolDraft,
+    restoreSavedRoster,
+    discardRosterDraft: drafts.discardRosterDraft,
     route,
     match,
     loading,

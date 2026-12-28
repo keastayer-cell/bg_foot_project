@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openSeasonContext } from './helpers/navigation.js'
 
 test('saved season still loads competitions and sends selected championship to overview', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('football_stats_competition_context_v1', JSON.stringify({ seasonId: '1', competitionId: '2' })))
@@ -17,7 +18,9 @@ test('saved season still loads competitions and sends selected championship to o
   await page.goto('/?season=1&competition=2')
   await expect(page.locator('.variant-4 .league-header')).toBeVisible()
   await expect(page.locator('.preview-review')).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: 'Турнир', exact: true })).toHaveValue('2')
+  const context = await openSeasonContext(page)
+  await expect(context.getByRole('combobox', { name: 'Сезон', exact: true })).toHaveValue('1')
+  await expect(context.getByRole('combobox', { name: 'Турнир', exact: true })).toHaveValue('2')
   await expect(page.getByText('О сезоне', { exact: true })).toBeVisible()
   await page.getByText('О сезоне', { exact: true }).click()
   await expect(page.getByText('Туров в регулярке')).toBeVisible()
@@ -26,7 +29,9 @@ test('saved season still loads competitions and sends selected championship to o
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator('a[href*="season="]')).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('combobox', { name: 'Турнир', exact: true })).toHaveValue('2')
+  const reloadedContext = await openSeasonContext(page)
+  await expect(reloadedContext.getByRole('combobox', { name: 'Сезон', exact: true })).toHaveValue('1')
+  await expect(reloadedContext.getByRole('combobox', { name: 'Турнир', exact: true })).toHaveValue('2')
   await expect(page.getByText('О сезоне', { exact: true })).toBeVisible()
 })
 

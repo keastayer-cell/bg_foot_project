@@ -474,8 +474,8 @@
   .variant-4 .tribune-tabs {
     display: flex;
     margin: 0 0 12px;
-    padding: 3px;
-    border-radius: 12px;
+    padding: 0;
+    border-radius: 0;
     background: #dce0e7;
   }
   .variant-4 .tribune-tabs button {
@@ -484,7 +484,7 @@
     color: #414958;
     background: transparent;
     border: 0;
-    border-radius: 9px;
+    border-radius: 0;
     font-weight: 600;
     font-size: .9375rem;
   }

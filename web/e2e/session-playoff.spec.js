@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openAdminSection } from './helpers/navigation.js'
 
 test('две вкладки обновляют сессию по очереди, судья подтверждает пенальти', async ({ page, context }) => {
   let active = 0
@@ -39,6 +40,9 @@ test('две вкладки обновляют сессию по очереди,
   for (const tab of [page, other]) await expect(tab.getByRole('button', { name: /Судья/ }).first()).toBeVisible()
   expect(rotations).toBe(2)
   expect(peak).toBe(1)
+  if (page.viewportSize().width <= 1000) {
+    await page.getByRole('group', { name: 'Раздел чемпионата' }).getByRole('button', { name: 'Таблица', exact: true }).click()
+  }
   await page.getByRole('button', { name: /Плей-офф|Сетка/i }).first().click()
   const form = page.locator('.shootout')
   await form.getByLabel('Альфа').fill('4')
@@ -75,7 +79,7 @@ test('организатор назначает ответную игру пос
     await route.fulfill({ json })
   })
   await page.goto('/admin')
-  await page.getByRole('button', { name: 'Туры и матчи', exact: true }).click()
+  await openAdminSection(page, 'tours', 'Туры и матчи')
   await page.locator('.tour-context-fields select').first().selectOption('1')
   await page.locator('select').filter({ has: page.locator('option[value="4"]') }).selectOption('4')
   await page.getByLabel('Команда хозяев').selectOption('2')

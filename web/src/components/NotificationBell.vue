@@ -24,9 +24,8 @@
           <small>{{ counterLabel }}</small>
         </div>
         <button v-if="!selectedItem && isAuthenticated && unreadCount" type="button" @click="markAllRead">Прочитать все</button>
-        <button v-if="desktop || selectedItem" class="notification-close" type="button" aria-label="Закрыть" @click="closePanel">
-          <svg v-if="desktop" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
-          <template v-else>Закрыть</template>
+        <button class="notification-close" type="button" aria-label="Закрыть" @click="closePanel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>
         </button>
       </header>
 

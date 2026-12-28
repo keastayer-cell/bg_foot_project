@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openAdminSection } from './helpers/navigation.js'
 test('verified schedule is locked and server errors are visible in dialog', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('football_stats_persistent_session', '1'))
   await page.route('http://127.0.0.1:8080/api/**', async route => {
@@ -13,7 +14,7 @@ test('verified schedule is locked and server errors are visible in dialog', asyn
     await route.fulfill({ json })
   })
   await page.goto('/admin')
-  await page.getByRole('button', { name: 'Туры и матчи', exact: true }).click()
+  await openAdminSection(page, 'tours', 'Туры и матчи')
   await page.locator('.tour-context-fields select').first().selectOption('1')
   await page.locator('select').filter({ has: page.locator('option[value="4"]') }).selectOption('4')
   const locked = page.locator('.tour-match-item').filter({ hasText: 'Метеор Новинки' })

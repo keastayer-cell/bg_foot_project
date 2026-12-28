@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openAdminSection } from './helpers/navigation.js'
 test.use({ timezoneId: 'Europe/Moscow' })
 
 test('admin journal shows changes, filters and pagination', async ({ page }) => {
@@ -17,7 +18,7 @@ test('admin journal shows changes, filters and pagination', async ({ page }) => 
     await route.fulfill({ json: [] })
   })
   await page.goto('/admin')
-  await page.getByRole('button', { name: 'Журнал действий', exact: true }).click()
+  await openAdminSection(page, 'audit', 'Журнал действий')
   await expect(page.locator('.audit-entry').getByText('Подтверждён протокол', { exact: true })).toBeVisible()
   await page.getByText('Что изменилось', { exact: true }).click()
   await expect(page.locator('.audit-diff-wrap')).toContainText('FINISHED')

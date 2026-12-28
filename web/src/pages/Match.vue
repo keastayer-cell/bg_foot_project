@@ -10,7 +10,7 @@
       <router-link class="btn-ghost" :to="backLinkTarget">{{ backLinkLabel }}</router-link>
     </article>
 
-    <article class="card match-screen" v-else-if="match">
+    <article class="card match-screen" :class="{ 'protocol-editing': showProtocolEditor }" v-else-if="match">
       <div class="match-topbar">
         <div class="match-topbar-actions">
           <router-link class="btn-ghost match-back-link" :to="backLinkTarget"><UiIcon name="arrow-left" :size="14" /><span>{{ backLinkArrowLabel }}</span></router-link>
@@ -31,7 +31,16 @@
 
       <slot name="scoreboard" :match="match" :result="protocolResultLabel(match.protocol)"
         :saved-stats="savedStatsFor" :player-name="lineupPlayerDisplayName">
-        <div class="match-hero">
+        <div class="match-hero" @contextmenu="vkMenu?.openContext($event)">
+          <div class="match-vk-actions">
+            <VkShareMenu
+              ref="vkMenu"
+              type="match"
+              :data="{ match }"
+              :filename="match.homeTeam.name + '-' + match.awayTeam.name + '-' + (match.tourName || '')"
+              label="Матч"
+            />
+          </div>
           <div class="match-team-card">
             <img v-if="match.homeTeam.logoDataUrl" :src="match.homeTeam.logoDataUrl" :alt="match.homeTeam.name" class="match-team-logo" />
             <h2>{{ match.homeTeam.name }}</h2>
@@ -53,6 +62,16 @@
           </div>
         </div>
       </slot>
+      <MatchDraftBanner
+        v-if="showProtocolEditor && pendingProtocolDraft"
+        class="protocol-draft-banner"
+        :draft="pendingProtocolDraft"
+        title="Есть несохранённый черновик протокола"
+        :disabled="protocolSaving"
+        @restore="restoreProtocolDraft"
+        @discard="discardProtocolDraft"
+      />
+
       <section class="lineup-grid">
         <article class="match-section lineup-card" :class="{ 'editing-stats': showProtocolEditor }" v-for="lineup in lineupCards" :key="lineup.teamId">
           <div class="section-head match-section-head">
@@ -100,7 +119,48 @@
                 </div>
               </div>
 
-              <template v-if="showProtocolEditor">
+              <template v-if="showProtocolEditor && isMobile">
+                <div class="mobile-protocol-stats">
+                  <div v-for="field in mobileStatFields" :key="field.key" class="mobile-protocol-stat">
+                    <span class="mobile-protocol-stat-label">{{ field.label }}</span>
+                    <div
+                      v-if="field.key === 'redCards' && Number(findOrCreateDraftPlayerStat(lineup, player).yellowCards) === 2 && !Number(findOrCreateDraftPlayerStat(lineup, player).redCards)"
+                      class="mobile-second-yellow"
+                      role="img"
+                      aria-label="Удаление за вторую ЖК"
+                    >
+                      <span class="lineup-stat-marker card-marker red-card-marker" />
+                      <span>Удаление за вторую ЖК</span>
+                    </div>
+                    <div v-else class="mobile-stepper">
+                      <button
+                        type="button"
+                        :aria-label="'Уменьшить: ' + field.label + ', ' + lineupPlayerDisplayName(lineup, player)"
+                        :disabled="protocolStatsDisabled || Number(findOrCreateDraftPlayerStat(lineup, player)[field.key] || 0) <= 0"
+                        @click="stepStat(lineup, player, field.key, -1)"
+                      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10" /></svg></button>
+                      <input
+                        v-model.number="findOrCreateDraftPlayerStat(lineup, player)[field.key]"
+                        :disabled="protocolStatsDisabled"
+                        :max="Number.isFinite(statMax(findOrCreateDraftPlayerStat(lineup, player), field.key)) ? statMax(findOrCreateDraftPlayerStat(lineup, player), field.key) : undefined"
+                        min="0"
+                        type="number"
+                        inputmode="numeric"
+                        class="lineup-stat-input"
+                        :aria-label="field.label"
+                      />
+                      <button
+                        type="button"
+                        :aria-label="'Увеличить: ' + field.label + ', ' + lineupPlayerDisplayName(lineup, player)"
+                        :disabled="protocolStatsDisabled || Number(findOrCreateDraftPlayerStat(lineup, player)[field.key] || 0) >= statMax(findOrCreateDraftPlayerStat(lineup, player), field.key)"
+                        @click="stepStat(lineup, player, field.key, 1)"
+                      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg></button>
+                    </div>
+                  </div>
+                </div>
+              </template>
+
+              <template v-else-if="showProtocolEditor">
                 <label v-for="field in scoringFields" :key="field.key" class="lineup-stat-cell goals-stat-cell" :title="field.label">
                   <input
                     v-model.number="findOrCreateDraftPlayerStat(lineup, player)[field.key]"
@@ -182,6 +242,15 @@
             </section>
           </div>
           <p class="empty-text" v-else>Заявка этой команды пока не подана.</p>
+
+          <MatchDraftBanner
+            v-if="canEditLineup(lineup.teamId) && pendingRosterDrafts[String(lineup.teamId)] && !activeLineupForModal"
+            :draft="pendingRosterDrafts[String(lineup.teamId)]"
+            :title="'Есть несохранённый черновик состава: ' + lineup.teamName"
+            :disabled="Boolean(lineupSaving[lineup.teamId])"
+            @restore="restoreSavedRoster(lineup.teamId)"
+            @discard="discardRosterDraft(lineup.teamId)"
+          />
 
           <div v-if="canEditLineup(lineup.teamId)" class="lineup-editor">
             <div class="lineup-editor-head">
@@ -303,10 +372,20 @@
           </article>
         </div>
 
-        <p class="muted-text">{{ protocolScoreHint }}</p>
-        <label v-if="isTechnicalDefeatDraft" class="protocol-referee-field">
+        <p class="muted-text protocol-score-hint">{{ protocolScoreHint }}</p>
+        <label v-if="isTechnicalDefeatDraft" class="protocol-referee-field protocol-technical-reason">
           <span class="protocol-referee-label">Основание технического поражения</span>
           <input v-model="protocolDraft.notes" type="text" required :disabled="protocolSaving" placeholder="Например, команда не явилась на матч" />
+        </label>
+
+        <label v-if="isMobile" class="protocol-referee-field protocol-best-player">
+          <span class="protocol-referee-label">Лучший игрок матча</span>
+          <select v-model="protocolDraft.bestPlayerId" :disabled="protocolSaving">
+            <option :value="null">Не выбран</option>
+            <optgroup v-for="lineup in lineupCards" :key="lineup.teamId" :label="lineup.teamName">
+              <option v-for="player in lineup.players || []" :key="player.playerId" :value="player.playerId">{{ lineupPlayerDisplayName(lineup, player) }}</option>
+            </optgroup>
+          </select>
         </label>
 
         <div class="protocol-editor-actions protocol-editor-actions-bottom">
@@ -348,6 +427,54 @@
           </div>
 
           <div class="lineup-modal-body">
+            <MatchDraftBanner
+              v-if="pendingRosterDrafts[String(activeLineupForModal.teamId)]"
+              :draft="pendingRosterDrafts[String(activeLineupForModal.teamId)]"
+              title="Есть несохранённый черновик состава"
+              :disabled="Boolean(lineupSaving[activeLineupForModal.teamId])"
+              @restore="restoreSavedRoster(activeLineupForModal.teamId)"
+              @discard="discardRosterDraft(activeLineupForModal.teamId)"
+            />
+
+            <div v-if="isMobile" class="mobile-roster">
+              <p class="muted-text mobile-roster-hint">Выберите основу или запас. Повторное нажатие убирает игрока из состава.</p>
+              <ul class="mobile-roster-list">
+                <li
+                  v-for="(player, index) in mobileRosterPlayers"
+                  :key="player.playerId"
+                  class="mobile-roster-player"
+                  :class="{ 'is-starter': isSelected(selectedStarterPlayerIds, player), 'is-substitute': isSelected(selectedSubstitutePlayerIds, player), 'is-suspended': player.suspended }"
+                >
+                  <div class="mobile-roster-info">
+                    <span class="mobile-roster-number">{{ player.jerseyNumber ?? player.shirtNumber ?? (index + 1) }}</span>
+                    <div class="mobile-roster-name">
+                      <strong>{{ lineupPlayerDisplayName(activeLineupForModal, player) }}</strong>
+                      <span class="mobile-roster-status" :class="{ suspended: player.suspended }">
+                        <template v-if="player.suspended">Дисквалифицирован: {{ player.suspensionReason || 'Игрок временно недоступен' }}</template>
+                        <template v-else>Допущен<template v-if="player.isGoalkeeper"> · Вратарь</template></template>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="mobile-roster-toggles" role="group" :aria-label="lineupPlayerDisplayName(activeLineupForModal, player)">
+                    <button
+                      type="button"
+                      :aria-pressed="isSelected(selectedStarterPlayerIds, player)"
+                      :disabled="Boolean(lineupSaving[activeLineupForModal.teamId]) || (player.suspended && !isSelected(selectedStarterPlayerIds, player))"
+                      @click="toggleMobilePlayer(player, 'starter')"
+                    >Основной</button>
+                    <button
+                      type="button"
+                      :aria-pressed="isSelected(selectedSubstitutePlayerIds, player)"
+                      :disabled="Boolean(lineupSaving[activeLineupForModal.teamId]) || (player.suspended && !isSelected(selectedSubstitutePlayerIds, player))"
+                      @click="toggleMobilePlayer(player, 'substitute')"
+                    >Запасной</button>
+                  </div>
+                </li>
+              </ul>
+              <p v-if="!mobileRosterPlayers.length" class="empty-text">Нет игроков для добавления в состав матча.</p>
+            </div>
+
+            <template v-else>
             <div class="lineup-selection-section">
               <div class="lineup-selection-head">
                 <strong>Основной состав</strong>
@@ -382,13 +509,32 @@
               />
             </div>
 
-            <div v-if="suspendedAvailablePlayers(activeLineupForModal).length" class="lineup-suspension-list">
+            </template>
+
+            <div v-if="!isMobile && suspendedAvailablePlayers(activeLineupForModal).length" class="lineup-suspension-list">
               <p class="muted-text">Дисквалифицированы на этот матч:</p>
               <p v-for="player in suspendedAvailablePlayers(activeLineupForModal)" :key="`susp-${player.playerId}`" class="muted-text">
                 {{ player.playerName }}: {{ player.suspensionReason || 'Игрок временно недоступен' }}
               </p>
             </div>
 
+            <template v-if="isMobile">
+              <div class="mobile-roster-summary">
+                <p class="error-text" v-if="lineupErrors[activeLineupForModal.teamId]" role="alert">{{ lineupErrors[activeLineupForModal.teamId] }}</p>
+                <div class="mobile-roster-summary-row">
+                  <strong aria-live="polite">В основе: {{ selectedStarterPlayerIds.length }} / {{ requiredStarterCount }} · Запас: {{ selectedSubstitutePlayerIds.length }}</strong>
+                  <button
+                    class="btn-primary"
+                    type="button"
+                    @click="saveLineupSelection"
+                    :disabled="Boolean(lineupSaving[activeLineupForModal.teamId]) || !starterCountIsValid"
+                  >
+                    {{ lineupSaving[activeLineupForModal.teamId] ? 'Сохранение...' : 'Сохранить состав' }}
+                  </button>
+                </div>
+              </div>
+            </template>
+            <template v-else>
             <p class="error-text" v-if="lineupErrors[activeLineupForModal.teamId]">{{ lineupErrors[activeLineupForModal.teamId] }}</p>
             <p class="error-text" v-else-if="!starterCountIsValid">Выберите ровно {{ requiredStarterCount }} игроков основного состава.</p>
 
@@ -402,6 +548,7 @@
                 {{ lineupSaving[activeLineupForModal.teamId] ? 'Сохранение...' : 'Сохранить состав' }}
               </button>
             </div>
+            </template>
           </div>
         </article>
       </div>
@@ -410,7 +557,10 @@
 </template>
 
 <script setup>
+import { computed, onBeforeUnmount, ref } from 'vue'
+import MatchDraftBanner from '../components/MatchDraftBanner.vue'
 import UiIcon from '../components/UiIcon.vue'
+import VkShareMenu from '../components/VkShareMenu.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
 import { useMatchPage } from '../composables/useMatchPage.js'
 
@@ -476,6 +626,12 @@ const {
   findOrCreateDraftPlayerStat,
   lineupPlayerDisplayName,
   lineupPlayerGroups,
+  pendingProtocolDraft,
+  pendingRosterDrafts,
+  restoreProtocolDraft,
+  discardProtocolDraft,
+  restoreSavedRoster,
+  discardRosterDraft,
   availableSelectableCount,
   suspendedAvailablePlayers,
   formatDateTime,
@@ -488,9 +644,77 @@ const {
   timeZone: props.timeZone,
 })
 
+const vkMenu = ref(null)
+
+const mobileQuery = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(max-width: 1000px)') : null
+const isMobile = ref(Boolean(mobileQuery?.matches))
+function updateMobile(event) {
+  isMobile.value = event.matches
+}
+mobileQuery?.addEventListener('change', updateMobile)
+onBeforeUnmount(() => mobileQuery?.removeEventListener('change', updateMobile))
+
+const mobileStatFields = [
+  ...scoringFields,
+  { key: 'yellowCards', label: 'Желтые карточки' },
+  { key: 'redCards', label: 'Красные карточки' },
+]
+const protocolStatsDisabled = computed(() => protocolSaving.value || technicalOnly.value || isTechnicalDefeatDraft.value)
+
+function statMax(stats, key) {
+  if (key === 'yellowCards') return Number(stats.redCards) ? 1 : 2
+  if (key === 'redCards') return 1
+  return Infinity
+}
+
+function stepStat(lineup, player, key, delta) {
+  if (protocolStatsDisabled.value) return
+  const stats = findOrCreateDraftPlayerStat(lineup, player)
+  const current = Number(stats[key])
+  const base = Number.isFinite(current) ? Math.max(0, Math.floor(current)) : 0
+  stats[key] = Math.min(statMax(stats, key), Math.max(0, base + delta))
+}
+
+const mobileRosterPlayers = computed(() => {
+  const lineup = activeLineupForModal.value
+  const players = new Map()
+  for (const player of [...(lineup?.players || []), ...(lineup?.availablePlayers || [])]) {
+    players.set(String(player.playerId), player)
+  }
+  return Array.from(players.values())
+})
+
+function isSelected(ids, player) {
+  return ids.some((id) => String(id) === String(player.playerId))
+}
+
+function toggleMobilePlayer(player, role) {
+  const lineup = activeLineupForModal.value
+  if (!lineup || lineupSaving.value[lineup.teamId]) return
+  const id = String(player.playerId)
+  const target = role === 'starter' ? selectedStarterPlayerIds : selectedSubstitutePlayerIds
+  const active = isSelected(target.value, player)
+  if (player.suspended && !active) return
+  selectedStarterPlayerIds.value = selectedStarterPlayerIds.value.map(String).filter((value) => value !== id)
+  selectedSubstitutePlayerIds.value = selectedSubstitutePlayerIds.value.map(String).filter((value) => value !== id)
+  if (!active) target.value = [...target.value, id]
+}
+
 function dismissalLabel(stats) {
   return stats.secondYellow ? 'Удаление за вторую ЖК' : 'Прямая красная карточка'
 }
 </script>
 
 <style scoped src="../styles/pages/match.css"></style>
+<style scoped>
+.match-vk-actions {
+  display: none;
+}
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .match-vk-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+</style>

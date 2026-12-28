@@ -12,12 +12,12 @@ export default defineConfig({
     {
       name: 'desktop-chromium',
       testIgnore: /mobile-layout\.spec\.js/,
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
     {
       name: 'android-compact',
       metadata: { mobile: true, platform: 'android' },
-      use: { ...devices['Galaxy S9+'], browserName: 'chromium' },
+      use: { ...devices['Galaxy S9+'], browserName: 'chromium', viewport: { width: 360, height: 800 } },
     },
     {
       name: 'android-modern',
@@ -28,7 +28,7 @@ export default defineConfig({
     {
       name: 'ios-compact',
       metadata: { mobile: true, platform: 'ios' },
-      use: { ...devices['iPhone SE'], browserName: 'webkit' },
+      use: { ...devices['iPhone SE'], browserName: 'webkit', viewport: { width: 390, height: 844 } },
     },
     {
       name: 'ios-modern',

@@ -1,4 +1,5 @@
 <template>
+  <div class="table-scroll">
   <table class="league-table" :class="`table-design-${variant}`">
     <caption class="sr-only">Таблица сезона</caption>
     <colgroup>
@@ -65,6 +66,7 @@
       </tr>
     </tbody>
   </table>
+  </div>
   <div v-if="cutoff || hasForm" class="standings-key">
     <span v-if="cutoff" class="playoff-key">Зона плей-офф · 1–{{ cutoff }}</span>
     <span v-if="hasForm">Последние 5 игр · справа самая свежая</span>

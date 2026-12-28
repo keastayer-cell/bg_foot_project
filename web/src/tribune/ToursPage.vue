@@ -26,8 +26,17 @@
           </div>
         </template>
         <template #standings="{ compact }">
-          <section id="season-table" class="standings-region" tabindex="-1" aria-labelledby="standings-heading">
-            <header class="region-heading"><h2 id="standings-heading">{{ mainPanelTitle }}</h2><time v-if="standingsConfig?.lastCalculatedAt" class="calculated-at">Обновлено: {{ formatMatchDateTime(standingsConfig.lastCalculatedAt, timeZone) }}{{ tribune ? ' МСК' : '' }}</time></header>
+          <section id="season-table" class="standings-region" @contextmenu="vkStandingsMenu?.openContext($event)" tabindex="-1" aria-labelledby="standings-heading">
+            <header class="region-heading" :class="{ 'vk-standings-heading': seasonViewMode === 'table' && seasonStandings.length }"><h2 id="standings-heading">{{ mainPanelTitle }}</h2><time v-if="standingsConfig?.lastCalculatedAt" class="calculated-at">Обновлено: {{ formatMatchDateTime(standingsConfig.lastCalculatedAt, timeZone) }}{{ tribune ? ' МСК' : '' }}</time>
+              <VkShareMenu
+                v-if="seasonViewMode === 'table' && seasonStandings.length"
+                ref="vkStandingsMenu"
+                type="standings"
+                :data="vkStandingsData"
+                :filename="'table-' + (selectedCompetition?.name || '') + '-' + (selectedSeason?.name || '')"
+                label="Турнирная таблица"
+              />
+            </header>
             <nav class="view-navigation" aria-label="Представление спортивных данных">
               <div role="group" aria-label="Турнирная таблица">
                 <button type="button" :aria-pressed="seasonViewMode === 'table'" @click="seasonViewMode = 'table'">
@@ -62,7 +71,7 @@
           </section>
         </template>
         <template #matches="{ compact }">
-          <section v-if="seasonViewMode === 'table' && sidePanelMode === 'tours'" class="matches-region" aria-labelledby="tours-heading">
+          <section v-if="seasonViewMode === 'table' && sidePanelMode === 'tours'" class="matches-region" aria-labelledby="tours-heading" @contextmenu="vkTourMenu?.openContext($event)">
             <div class="round-top" :class="{ 'short-round': tribune && selectedTour?.name?.length <= 6 }">
               <header class="tour-region-heading">
                 <h2 id="tours-heading" :class="{ 'sr-only': tribune && selectedTour }">Туры сезона</h2>
@@ -85,7 +94,7 @@
                   </button>
                 </div>
               </header>
-              <div v-if="selectedTour" class="round-info">
+              <div v-if="selectedTour" class="round-info vk-round-info">
                 <details class="tour-context">
                   <summary>
                     <strong v-if="!tribune">{{ selectedTour.name }}</strong>
@@ -97,6 +106,13 @@
                   </summary>
                   <p>{{ selectedTourPosition }} · {{ stageLabel(selectedTour) }} · {{ tourDateLabel(selectedTour) }}</p>
                 </details>
+                <VkShareMenu
+                  ref="vkTourMenu"
+                  type="tour"
+                  :data="vkTourData"
+                  :filename="(selectedTour.name || 'tour') + '-' + (selectedCompetition?.name || '') + '-' + (selectedSeason?.name || '')"
+                  :label="selectedTour.name || 'Тур'"
+                />
               </div>
             </div>
             <MatchDays
@@ -127,6 +143,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTours } from './useTours'
 import { useTourSelection } from './useTourSelection'
 import SportsLayout from './SportsLayout.vue'
+import VkShareMenu from '../components/VkShareMenu.vue'
 import Standings from './Standings.vue'
 import MatchDays from './MatchDays.vue'
 import Matrix from './Matrix.vue'
@@ -159,7 +176,21 @@ function previewTarget(match) {
   return { ...target, query: { tour: target.state.tourId, from: 'tours' } }
 }
 
+const vkStandingsMenu = ref(null)
+const vkTourMenu = ref(null)
 const teamLogos = computed(() => new Map(seasonStandings.value.map(row => [row.teamId, row.teamLogoDataUrl])))
+const vkStandingsData = computed(() => ({
+  competition: selectedCompetition.value?.name || '',
+  season: selectedSeason.value?.name || '',
+  standings: seasonStandings.value,
+  playoffPlaces: selectedSeason.value?.playoffEnabled ? selectedSeason.value.playoffTeamCount : 0,
+}))
+const vkTourData = computed(() => ({
+  competition: selectedCompetition.value?.name || '',
+  season: selectedSeason.value?.name || '',
+  tour: selectedTour.value,
+  logos: teamLogos.value,
+}))
 const highlightedMatch = ref(null)
 const highlightedTeams = computed(() => {
   const match = highlightedMatch.value
@@ -205,3 +236,56 @@ async function toggleStatistics(compact) {
   target?.focus({ preventScroll: true })
 }
 </script>
+
+<style scoped>
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .league-site .standings-region .region-heading.vk-standings-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .vk-standings-heading > h2 { grid-column: 1; grid-row: 1; }
+  .vk-standings-heading > .calculated-at { grid-column: 1; grid-row: 2; }
+  .vk-standings-heading > :deep(.vk-share) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+  }
+  .vk-round-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vk-round-info > .tour-context { flex: 1; min-width: 0; }
+  @media (max-width: 1000px) {
+    .league-site.variant-4 .short-round {
+      grid-template-columns: minmax(0, 1fr) 44px 44px;
+    }
+    .league-site.variant-4 .short-round .tour-controls > label {
+      grid-area: 1 / 1;
+    }
+    .league-site.variant-4 .short-round .tour-controls > button:first-of-type {
+      grid-area: 1 / 2;
+    }
+    .league-site.variant-4 .short-round .tour-controls > button:last-of-type {
+      grid-area: 1 / 3;
+    }
+    .league-site.variant-4 .short-round .vk-round-info {
+      grid-area: 2 / 1 / 3 / -1;
+      justify-self: stretch;
+      padding-top: 4px;
+    }
+    .league-site.variant-4 .short-round .vk-round-info .tour-context summary {
+      display: flex;
+      flex-wrap: wrap;
+      padding-inline: 0;
+    }
+    .league-site.variant-4 .short-round .vk-round-info .tour-state::after {
+      content: '·';
+      margin-left: 10px;
+    }
+  }
+}
+</style>

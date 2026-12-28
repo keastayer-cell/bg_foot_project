@@ -8,6 +8,7 @@ export function useMatchLineups({
   api,
   onMatchUpdated,
   clearPageError,
+  drafts = {},
 }) {
   const lineupSaving = ref({})
   const lineupErrors = ref({})
@@ -94,9 +95,11 @@ export function useMatchLineups({
       .map((player) => String(player.playerId))
     lineupNotices.value = { ...lineupNotices.value, [teamId]: '' }
     lineupErrors.value = { ...lineupErrors.value, [teamId]: '' }
+    drafts.opened?.(teamId)
   }
 
   function closeAddPlayerModal() {
+    drafts.closed?.()
     addPlayerModalTeamId.value = null
     selectedStarterPlayerIds.value = []
     selectedSubstitutePlayerIds.value = []
@@ -122,7 +125,10 @@ export function useMatchLineups({
     lineupNotices.value = { ...lineupNotices.value, [teamId]: '' }
 
     try {
-      onMatchUpdated(await api.saveLineup(match.value.id, teamId, starterIds, substituteIds))
+      const draftScope = drafts.scope?.(teamId)
+      const response = await api.saveLineup(match.value.id, teamId, starterIds, substituteIds)
+      drafts.saved?.(draftScope)
+      onMatchUpdated(response)
       lineupNotices.value = {
         ...lineupNotices.value,
         [teamId]: 'Состав матча сохранён.',

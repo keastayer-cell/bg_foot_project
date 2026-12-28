@@ -16,10 +16,13 @@
     <div class="league-account">
       <NotificationBell />
       <template v-if="authenticated && user">
-        <button class="account-button" type="button" @click="openProfile"><span>{{ user.name }}</span><small v-if="teamLabel">{{ teamLabel }}</small></button><button class="account-button" type="button" @click="logout">Выйти</button>
+        <button class="account-button" type="button" :title="user.name" @click="openProfile"><span>{{ user.name }}</span><small v-if="teamLabel">{{ teamLabel }}</small></button><button class="account-button" type="button" @click="logout">Выйти</button>
       </template>
       <button v-else class="account-button" type="button" @click="openLogin">Войти<span class="registration-label"> / Регистрация</span></button>
     </div>
+    <RouterLink v-if="authenticated && showTeamRep" class="mobile-team-rep-link" to="/team-rep-dashboard">
+      <span>Кабинет команды</span><span>{{ user?.teamName }}</span>
+    </RouterLink>
   </header>
 </template>
 <script setup>
@@ -32,5 +35,5 @@ const route = useRoute()
 const expanded = ref(false)
 watch(() => route.fullPath, () => { expanded.value = false })
 
-defineProps({ openLogin: { type: Function, required: true }, openProfile: { type: Function, required: true }, logout: { type: Function, required: true }, user: { type: Object, default: null }, authenticated: Boolean, teamLabel: { type: String, default: '' }, showAdmin: Boolean, showApi: Boolean })
+defineProps({ openLogin: { type: Function, required: true }, openProfile: { type: Function, required: true }, logout: { type: Function, required: true }, user: { type: Object, default: null }, authenticated: Boolean, teamLabel: { type: String, default: '' }, showAdmin: Boolean, showApi: Boolean, showTeamRep: Boolean })
 </script>
