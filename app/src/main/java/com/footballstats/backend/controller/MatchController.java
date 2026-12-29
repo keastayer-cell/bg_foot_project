@@ -97,7 +97,9 @@ public class MatchController {
                 ))
                 .toList(),
             currentUserId(authentication),
-            isSuperAdmin(authentication)
+            isSuperAdmin(authentication),
+            new MatchProtocolService.GuestReferees(request.chiefRefereeName(),
+                request.assistantRefereeOneName(), request.assistantRefereeTwoName())
         )));
     }
 
@@ -162,9 +164,12 @@ public class MatchController {
                 protocol.isAwayTechnicalDefeat(),
                 protocol.getBestPlayer() == null ? null : protocol.getBestPlayer().getId(),
                 protocol.getBestPlayer() == null ? null : protocol.getBestPlayer().getFullName(),
-                toRefereeResponse(protocol.getChiefReferee()),
-                toRefereeResponse(protocol.getAssistantRefereeOne()),
-                toRefereeResponse(protocol.getAssistantRefereeTwo()),
+                protocol.getChiefRefereeName() == null ? toRefereeResponse(protocol.getChiefReferee())
+                    : new RefereeResponse(null, protocol.getChiefRefereeName(), null, null, false),
+                protocol.getAssistantRefereeOneName() == null ? toRefereeResponse(protocol.getAssistantRefereeOne())
+                    : new RefereeResponse(null, protocol.getAssistantRefereeOneName(), null, null, false),
+                protocol.getAssistantRefereeTwoName() == null ? toRefereeResponse(protocol.getAssistantRefereeTwo())
+                    : new RefereeResponse(null, protocol.getAssistantRefereeTwoName(), null, null, false),
                 protocol.getStartedAt(),
                 protocol.getFinishedAt(),
                 protocol.getNotes(),
@@ -359,6 +364,9 @@ public class MatchController {
         Long chiefRefereeId,
         Long assistantRefereeOneId,
         Long assistantRefereeTwoId,
+        String chiefRefereeName,
+        String assistantRefereeOneName,
+        String assistantRefereeTwoName,
         @jakarta.validation.constraints.Size(max = 4000, message = "Примечание не должно превышать 4000 символов.")
         String notes,
         OffsetDateTime startedAt,

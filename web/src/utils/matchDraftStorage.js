@@ -79,6 +79,7 @@ export function loadMatchDraft(scope, { storage, validate } = {}) {
 }
 
 export const PROTOCOL_STAT_FIELDS = ['goals', 'penaltyGoals', 'missedPenalties', 'ownGoals', 'yellowCards', 'redCards']
+const GUEST_FIELDS = ['chiefRefereeName', 'assistantRefereeOneName', 'assistantRefereeTwoName']
 const PROTOCOL_FIELDS = [
   'homeScore', 'awayScore', 'homeTechnicalDefeat', 'awayTechnicalDefeat', 'notes',
   'chiefRefereeId', 'assistantRefereeOneId', 'assistantRefereeTwoId', 'bestPlayerId',
@@ -87,6 +88,7 @@ const PROTOCOL_FIELDS = [
 export function protocolDraftData(draft) {
   const data = {}
   for (const field of PROTOCOL_FIELDS) data[field] = draft?.[field] ?? (field === 'bestPlayerId' ? null : '')
+  for (const field of GUEST_FIELDS) data[field] = draft?.[field] ?? ''
   data.playerStats = (draft?.playerStats || []).map((player) => {
     const item = { teamId: player.teamId, playerId: player.playerId }
     for (const field of PROTOCOL_STAT_FIELDS) item[field] = player[field] ?? 0
@@ -102,6 +104,7 @@ export function isValidProtocolDraft(data) {
   if (typeof data.notes !== 'string') return false
   if (typeof data.homeTechnicalDefeat !== 'boolean' || typeof data.awayTechnicalDefeat !== 'boolean') return false
   if (data.homeTechnicalDefeat && data.awayTechnicalDefeat) return false
+  if (GUEST_FIELDS.some(key => key in data && typeof data[key] !== 'string')) return false
   if (!PROTOCOL_FIELDS.every((field) => scalar(data[field]))) return false
   return data.playerStats.every((player) => isObject(player)
     && scalar(player.teamId) && player.teamId !== null

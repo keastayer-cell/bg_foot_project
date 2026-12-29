@@ -198,10 +198,9 @@
   }
   .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .match-section-head { order: 2; border-bottom: 2px solid #15171e; }
   .league-site.variant-4 .app-shell .match-preview .protocol-editing > .lineup-grid > .lineup-card { order: 4; }
-  .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .protocol-referee-grid,
-  .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .protocol-referee-empty { order: 5; }
+  .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .protocol-referee-grid { order: 5; }
   .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .protocol-best-player { order: 6; }
-  .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > :is(.error-text, .muted-text:not(.protocol-score-hint):not(.protocol-referee-empty)) { order: 7; }
+  .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > :is(.error-text, .muted-text:not(.protocol-score-hint)) { order: 7; }
   .league-site.variant-4 .app-shell .match-preview .protocol-editing > .protocol-editor-card > .protocol-editor-actions { order: 8; }
   .league-site.variant-4 .app-shell .match-preview .protocol-editing > .referee-summary-card { order: 9; }
 

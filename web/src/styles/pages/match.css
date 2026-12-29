@@ -184,6 +184,7 @@
 }
 
 .protocol-referee-grid {
+  align-items: start;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -198,9 +199,36 @@
   min-width: 0;
 }
 
-.protocol-referee-empty {
-  margin: -4px 0 0;
-  padding: 0 2px;
+.protocol-referee-grid :is(select, .guest-referee input) {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+}
+
+.guest-referee {
+  position: relative;
+  min-width: 0;
+}
+
+.protocol-referee-grid .guest-referee input {
+  padding-right: 44px;
+}
+
+.protocol-referee-grid .guest-referee button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.guest-referee button:is(:hover, :focus-visible) svg {
+  color: var(--ink);
 }
 
 .protocol-document-card,

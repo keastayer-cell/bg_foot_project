@@ -59,6 +59,15 @@ public class MatchProtocol {
     @JoinColumn(name = "assistant_referee_two_id")
     private Referee assistantRefereeTwo;
 
+    @Column(name = "chief_referee_name", length = 150)
+    private String chiefRefereeName;
+
+    @Column(name = "assistant_referee_one_name", length = 150)
+    private String assistantRefereeOneName;
+
+    @Column(name = "assistant_referee_two_name", length = 150)
+    private String assistantRefereeTwoName;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 
@@ -139,6 +148,15 @@ public class MatchProtocol {
     public void setBestPlayer(Player bestPlayer) {
         this.bestPlayer = bestPlayer;
     }
+
+    public String getChiefRefereeName() { return chiefRefereeName; }
+    public void setChiefRefereeName(String name) { this.chiefRefereeName = name; }
+
+    public String getAssistantRefereeOneName() { return assistantRefereeOneName; }
+    public void setAssistantRefereeOneName(String name) { this.assistantRefereeOneName = name; }
+
+    public String getAssistantRefereeTwoName() { return assistantRefereeTwoName; }
+    public void setAssistantRefereeTwoName(String name) { this.assistantRefereeTwoName = name; }
 
     public Referee getChiefReferee() {
         return chiefReferee;

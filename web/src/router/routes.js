@@ -1,5 +1,6 @@
 export const routes = [
   { path: '/', name: 'tours', component: () => import('../tribune/ToursPage.vue') },
+  { path: '/help', name: 'help', component: () => import('../pages/Help.vue') },
   { path: '/discipline', name: 'discipline', component: () => import('../pages/Discipline.vue') },
   { path: '/league', name: 'league', component: () => import('../pages/LeagueOverview.vue') },
   { path: '/hall-of-fame', name: 'hall-of-fame', component: () => import('../pages/HallOfFame.vue') },

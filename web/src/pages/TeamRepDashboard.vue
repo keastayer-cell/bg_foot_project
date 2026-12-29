@@ -4,6 +4,7 @@
       <div class="toolbar team-rep-card-head">
         <h2 class="section-title">Кабинет сезонных заявок команды</h2>
         <div class="actions-row">
+          <RouterLink to="/help?role=team" target="_blank" rel="noopener" class="help-context">Как подать заявку?</RouterLink>
           <button v-if="canOpenTransfers" class="btn-ghost" type="button" @click="router.push('/team-rep-transfers')">Трансферы</button>
           <button v-if="canManagePlayers" class="btn-primary" type="button" @click="openCreatePlayerModal()">Создать игрока</button>
         </div>

@@ -34,7 +34,7 @@ provide('designComparison', Boolean(props.comparisonLabel))
 provide('clubMark', computed(() => variant.value === '4' ? TeamMark : null))
 
 const pageTitles = {
-  tours: 'Туры', match: 'Матч', teams: 'Команды', players: 'Игроки', transfers: 'Трансферы',
+  help: 'Справка', tours: 'Туры', match: 'Матч', teams: 'Команды', players: 'Игроки', transfers: 'Трансферы',
   'player-profile': 'Игрок', 'team-profile': 'Команда', 'competition-profile': 'Соревнование',
   'hall-of-fame': 'Зал славы', discipline: 'Дисциплина', league: 'О лиге', profile: 'Личный кабинет',
   'team-rep-dashboard': 'Заявки команды', 'team-rep-transfers': 'Трансферы команды',

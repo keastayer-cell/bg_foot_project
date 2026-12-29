@@ -3,6 +3,7 @@
     <article class="card admin-hub-header">
       <h2 class="section-title">Админ-панель</h2>
       <p class="muted-text">Управление турниром, участниками и правами доступа из одного экрана.</p>
+      <RouterLink to="/help?role=organizer" target="_blank" rel="noopener" class="help-context">Как запустить сезон?</RouterLink>
     </article>
 
     <div class="admin-workspace">
@@ -19,6 +20,13 @@
         />
 
         <AdminAuditPanel v-if="activeTab === 'audit'" @select-tab="selectAdminTab" />
+
+        <AdminProtocolsPanel
+          v-if="activeTab === 'protocols'"
+          :seasons="seasonsList"
+          :load-summary="adminSeasonsApi.protocolSummary"
+          :download="saveProtocolZip"
+        />
 
         <AdminSeasonsPanel
           v-if="activeTab === 'seasons'"
@@ -170,6 +178,7 @@ import AdminPlayersPanel from '../components/admin/AdminPlayersPanel.vue'
 import AdminRefereesPanel from '../components/admin/AdminRefereesPanel.vue'
 import AdminRepresentativesPanel from '../components/admin/AdminRepresentativesPanel.vue'
 import AdminRolesPanel from '../components/admin/AdminRolesPanel.vue'
+import AdminProtocolsPanel from '../components/admin/AdminProtocolsPanel.vue'
 import AdminSeasonsPanel from '../components/admin/AdminSeasonsPanel.vue'
 import AdminCompetitionsPanel from '../components/admin/AdminCompetitionsPanel.vue'
 import AdminTeamsPanel from '../components/admin/AdminTeamsPanel.vue'
@@ -1150,6 +1159,18 @@ function toggleSeasonProtocolMenu() {
   seasonProtocolMenuOpen.value = !seasonProtocolMenuOpen.value
 }
 
+async function saveProtocolZip(seasonId, section, seasonName) {
+  const response = await adminSeasonsApi.exportProtocols(seasonId, section)
+  const archiveBlob = await response.blob()
+  const disposition = response.headers.get('content-disposition') || ''
+  const fileNameMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+  const archiveName = fileNameMatch
+    ? decodeURIComponent(fileNameMatch[1])
+    : buildSeasonProtocolsArchiveName(seasonName)
+
+  downloadBlobFile(archiveBlob, archiveName)
+}
+
 async function downloadSeasonProtocolsArchive() {
   if (!editingSeasonId.value || downloadingSeasonProtocols.value) return
 
@@ -1159,15 +1180,7 @@ async function downloadSeasonProtocolsArchive() {
   seasonProtocolProgressText.value = 'Подготовка архива на сервере...'
 
   try {
-    const response = await adminSeasonsApi.exportProtocols(editingSeasonId.value)
-    const archiveBlob = await response.blob()
-    const disposition = response.headers.get('content-disposition') || ''
-    const fileNameMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i)
-    const archiveName = fileNameMatch
-      ? decodeURIComponent(fileNameMatch[1])
-      : buildSeasonProtocolsArchiveName(selectedSeasonEditItem.value?.name || seasonForm.name || 'season')
-
-    downloadBlobFile(archiveBlob, archiveName)
+    await saveProtocolZip(editingSeasonId.value, null, selectedSeasonEditItem.value?.name || seasonForm.name)
     messageOk.value = 'Архив протоколов сезона скачан.'
   } catch (error) {
     messageError.value = error.message || 'Не удалось скачать архив протоколов сезона.'

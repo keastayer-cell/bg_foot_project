@@ -6,6 +6,35 @@ import { useMatchLineups } from './useMatchLineups'
 import { useMatchDrafts } from './useMatchDrafts'
 import { stripTeamSuffix } from '../utils/matchPresentation'
 
+export const refereeSlots = [
+  { key: 'chiefReferee', label: 'Главный арбитр' },
+  { key: 'assistantRefereeOne', label: 'Помощник 1' },
+  { key: 'assistantRefereeTwo', label: 'Помощник 2' },
+]
+
+function refereeDraft(protocol = {}) {
+  const values = {}
+  for (const { key } of refereeSlots) {
+    const referee = protocol[key]
+    const guest = referee && referee.id == null && referee.fullName
+    values[key + 'Id'] = guest ? 'guest' : String(referee?.id ?? '')
+    values[key + 'Name'] = guest || ''
+  }
+  return values
+}
+
+function refereePayload(draft) {
+  const values = {}
+  for (const { key, label } of refereeSlots) {
+    const id = draft[key + 'Id']
+    const name = id === 'guest' ? draft[key + 'Name']?.trim() : null
+    if (id === 'guest' && !name) throw new Error(label + ' — укажите ФИО судьи.')
+    values[key + 'Id'] = id && id !== 'guest' ? Number(id) : null
+    values[key + 'Name'] = name
+  }
+  return values
+}
+
 export function useMatchPage({ timeZone } = {}) {
   const route = useRoute()
   const navigationState = window.history.state || {}
@@ -308,9 +337,7 @@ export function useMatchPage({ timeZone } = {}) {
       homeTechnicalDefeat: false,
       awayTechnicalDefeat: false,
       notes: '',
-      chiefRefereeId: '',
-      assistantRefereeOneId: '',
-      assistantRefereeTwoId: '',
+      ...refereeDraft(),
       bestPlayerId: null,
       playerStats: [],
     }
@@ -350,9 +377,7 @@ export function useMatchPage({ timeZone } = {}) {
       awayTechnicalDefeat: Boolean(protocol.awayTechnicalDefeat),
       notes: protocol.notes || '',
       bestPlayerId: protocol.bestPlayerId ?? null,
-      chiefRefereeId: protocol.chiefReferee?.id ? String(protocol.chiefReferee.id) : '',
-      assistantRefereeOneId: protocol.assistantRefereeOne?.id ? String(protocol.assistantRefereeOne.id) : '',
-      assistantRefereeTwoId: protocol.assistantRefereeTwo?.id ? String(protocol.assistantRefereeTwo.id) : '',
+      ...refereeDraft(protocol),
       playerStats: nextPlayerStats,
     }
     protocolError.value = ''
@@ -473,9 +498,7 @@ export function useMatchPage({ timeZone } = {}) {
       homeTechnicalDefeat,
       awayTechnicalDefeat,
       bestPlayerId: protocolDraft.value.bestPlayerId ? Number(protocolDraft.value.bestPlayerId) : null,
-      chiefRefereeId: protocolDraft.value.chiefRefereeId ? Number(protocolDraft.value.chiefRefereeId) : null,
-      assistantRefereeOneId: protocolDraft.value.assistantRefereeOneId ? Number(protocolDraft.value.assistantRefereeOneId) : null,
-      assistantRefereeTwoId: protocolDraft.value.assistantRefereeTwoId ? Number(protocolDraft.value.assistantRefereeTwoId) : null,
+      ...refereePayload(protocolDraft.value),
       notes: protocolDraft.value.notes.trim() || null,
       startedAt: match.value.protocol?.startedAt ?? null,
       finishedAt: match.value.protocol?.finishedAt ?? null,
@@ -680,7 +703,7 @@ export function useMatchPage({ timeZone } = {}) {
       key,
       label,
       name: referee?.fullName || 'Не назначен',
-      meta: referee?.city || '',
+      meta: referee?.fullName && referee.id == null ? 'Только на этот матч' : referee?.city || '',
     }
   }
 

@@ -84,7 +84,7 @@ npm --prefix web run build
 npm --prefix web run test:e2e -- --project=desktop-chromium
 ```
 
-Для сборки PDF руководства используйте отдельное окружение Python.
+Памятки и вопросы на странице [«Справка»](http://127.0.0.1:5173/help) формируются из разделов руководства с пометками `guide` и `faq`. Сохраняйте идентификаторы вопросов при правке текста, чтобы ранее отправленные ссылки продолжали работать. Команда `make product-guide` обновляет PDF и `web/src/data/guideHelp.json`. Для сборки используйте отдельное окружение Python.
 
 ```bash
 python3 -m venv /tmp/bg-product-guide-venv

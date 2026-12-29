@@ -11,6 +11,20 @@ import java.util.Optional;
 
 public interface TourMatchRepository extends JpaRepository<TourMatch, Long> {
 
+    // Archive coverage differs from standings: include cups as well as the championship.
+    @Query("""
+        SELECT m FROM TourMatch m
+        JOIN FETCH m.tour t
+        LEFT JOIN FETCH t.competition
+        JOIN FETCH m.homeTeam
+        JOIN FETCH m.awayTeam
+        LEFT JOIN FETCH m.protocol
+        WHERE t.season.id = :seasonId AND t.active = TRUE AND m.active = TRUE
+          AND m.scheduleStatus <> com.footballstats.backend.domain.MatchScheduleStatus.CANCELLED
+        ORDER BY t.sortOrder, m.kickoffAt, m.id
+        """)
+    List<TourMatch> findProtocolMatches(@Param("seasonId") Long seasonId);
+
     boolean existsByTour_Season_IdAndTour_StageTypeAndActiveTrue(Long seasonId, String stageType);
 
     boolean existsByTour_IdAndActiveTrue(Long tourId);

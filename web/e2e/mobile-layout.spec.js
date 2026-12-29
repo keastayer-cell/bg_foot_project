@@ -71,7 +71,8 @@ test('primary mobile navigation and player rows are touch friendly', async ({ pa
 
   const nav = await openLeagueNavigation(page)
   const navLinks = nav.getByRole('link')
-  await expect(navLinks).toHaveCount(6)
+  await expect(navLinks).toHaveCount(7)
+  await expect(nav.getByRole('link', { name: 'Справка' })).toHaveAttribute('href', '/help')
   for (const link of await navLinks.all()) {
     await expect(link).toBeVisible()
     expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)

@@ -25,11 +25,16 @@
       <circle cx="5.5" cy="6" r="1" />
       <path d="m2.5 12 3.5-3.5 2.5 2.5 2-2 3 3" />
     </template>
+    <template v-else-if="name === 'search'">
+      <circle cx="6.5" cy="6.5" r="5" />
+      <path d="m10.2 10.2 4 4" />
+    </template>
     <template v-else-if="name === 'copy'">
       <rect x="5.5" y="5.5" width="8" height="8" rx="1" />
       <path d="M10.5 5.5v-3h-8v8h3" />
     </template>
     <path v-else-if="name === 'download'" d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 11v3h11v-3" />
+    <path v-else-if="name === 'close'" d="m3 3 10 10M13 3 3 13" />
     <path v-else-if="name === 'check'" d="M3.5 8.5 6.5 11.5 12.5 4.5" />
     <path v-else-if="name === 'star'" d="m8 2.2 1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6L8 2.2Z" />
     <template v-else-if="name === 'ball'">

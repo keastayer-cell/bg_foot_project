@@ -9,6 +9,7 @@ export const ADMIN_TAB_GROUPS = [
       { id: 'seasons', label: 'Сезоны' },
       { id: 'competitions', label: 'Соревнования' },
       { id: 'tours', label: 'Туры и матчи' },
+      { id: 'protocols', label: 'Протоколы' },
       { id: 'season-applications', label: 'Заявки на сезон', external: true },
       { id: 'transfers', label: 'Трансферы', external: true },
       { id: 'league', label: 'Лига' },

@@ -46,9 +46,24 @@ class NotificationAccessTest {
         mvc.perform(get("/api/notifications/public")).andExpect(status().isOk());
         mvc.perform(get("/api/matches/999999/protocol/pdf")).andExpect(status().isNotFound());
         mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/seasons/1/protocols/summary")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/seasons/1/protocols/export")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/not-listed")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/not-listed").with(asRole("GUEST"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void protocolSummaryIsAvailableToRefereeAndOrganizer(@Autowired SeasonService seasons) throws Exception {
+        var season = seasons.createSeason("Сезон для проверки протоколов", 1, false, null, null,
+            com.footballstats.backend.domain.SeasonStatus.ACTIVE, 25, 11, null, null, false,
+            null, null, List.of(), 2, 1, 1, null);
+        String url = "/api/seasons/" + season.getId() + "/protocols/summary";
+        for (String role : List.of("REFEREE", "SUPER_ADMIN")) {
+            mvc.perform(get(url).with(asRole(role))).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().json("[]"));
+        }
+        mvc.perform(get(url).with(asRole("USER"))).andExpect(status().isForbidden());
     }
 
     @Test void forcedPasswordChangeStillAllowsLogout() throws Exception {

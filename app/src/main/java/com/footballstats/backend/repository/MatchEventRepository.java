@@ -1,6 +1,7 @@
 package com.footballstats.backend.repository;
 
 import com.footballstats.backend.domain.MatchEvent;
+import com.footballstats.backend.domain.MatchEventType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -8,6 +9,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface MatchEventRepository extends JpaRepository<MatchEvent, Long> {
+
+    List<MatchEvent> findByMatch_IdInAndEventTypeIn(List<Long> matchIds, List<MatchEventType> types);
 
     @Query("""
         SELECT me

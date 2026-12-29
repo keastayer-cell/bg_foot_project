@@ -121,19 +121,67 @@ public class MatchProtocolService {
         return new MatchDetailsData(match, protocol, events, lineups.homeLineup(), lineups.awayLineup(), loadSeasonReferees(match));
     }
 
-    @Transactional
-    public List<SeasonProtocolExportMatchData> getSeasonProtocolExportMatches(Long seasonId) {
-        ensureSeasonProtocolExportSnapshots(seasonId);
-        return matchProtocolExportSnapshotRepository.findAllBySeasonIdOrderByExportOrder(seasonId).stream()
-            .map(this::toSeasonProtocolExportMatchData)
-            .toList();
+    public record ProtocolSection(String key, String label) {
+        static ProtocolSection of(TourMatch match) {
+            var tour = match.getTour();
+            var competition = tour.getCompetition();
+            if (competition != null && competition.getType() == com.footballstats.backend.domain.CompetitionType.CUP) {
+                return new ProtocolSection("cup-" + competition.getId(), "Кубок · " + competition.getName());
+            }
+            return SeasonPlayoffService.PLAYOFF_STAGE.equalsIgnoreCase(tour.getStageType())
+                ? new ProtocolSection("playoff", "Плей-офф") : new ProtocolSection("regular", "Чемпионат");
+        }
+    }
+
+    public record PendingProtocol(Long matchId, String tour, String home, String away,
+                                  OffsetDateTime kickoffAt, MatchProtocolStatus status) {}
+    public record ProtocolSummary(String key, String label, int total, int verified, List<PendingProtocol> pending) {}
+
+    private boolean verified(TourMatch match) {
+        return match.getProtocol() != null && match.getProtocol().getStatus() == MatchProtocolStatus.VERIFIED;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProtocolSummary> protocolSummary(Long seasonId) {
+        var sections = tourMatchRepository.findProtocolMatches(seasonId).stream()
+            .collect(java.util.stream.Collectors.groupingBy(ProtocolSection::of, LinkedHashMap::new,
+                java.util.stream.Collectors.toList()));
+        return sections.entrySet().stream().map(entry -> {
+            var section = entry.getKey();
+            var matches = entry.getValue();
+            var pending = matches.stream().filter(match -> !verified(match))
+                .map(match -> new PendingProtocol(match.getId(), match.getTour().getName(),
+                    match.getHomeTeam().getName(), match.getAwayTeam().getName(), match.getKickoffAt(),
+                    match.getProtocol() == null ? MatchProtocolStatus.SCHEDULED : match.getProtocol().getStatus()))
+                .toList();
+            return new ProtocolSummary(section.key(), section.label(), matches.size(), matches.size()-pending.size(), pending);
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SeasonProtocolExportMatchData> getSeasonProtocolExportMatches(Long seasonId, String section) {
+        var matches = tourMatchRepository.findProtocolMatches(seasonId).stream()
+            .filter(match -> section == null || ProtocolSection.of(match).key().equals(section))
+            .filter(this::verified).toList();
+        if (matches.isEmpty()) return List.of();
+        var specialEvents = matchEventRepository.findByMatch_IdInAndEventTypeIn(
+            matches.stream().map(TourMatch::getId).toList(), PDF_EVENT_TYPES
+        ).stream().collect(java.util.stream.Collectors.groupingBy(event -> event.getMatch().getId()));
+        var snapshots = matchProtocolExportSnapshotRepository.findAllBySeasonIdOrderByExportOrder(seasonId).stream()
+            .collect(java.util.stream.Collectors.toMap(MatchProtocolExportSnapshot::getMatchId, item -> item));
+        return matches.stream().map(match -> {
+            var snapshot = snapshots.get(match.getId());
+            return snapshot == null ? toSeasonProtocolExportMatchData(getMatchDetails(match.getId()))
+                : toSeasonProtocolExportMatchData(snapshot, match, specialEvents.getOrDefault(match.getId(), List.of()));
+        }).toList();
     }
 
     @Transactional
     public SeasonProtocolExportMatchData getVerifiedMatchProtocolExport(Long matchId) {
         MatchProtocolExportSnapshot snapshot = matchProtocolExportSnapshotRepository.findByMatchId(matchId).orElse(null);
         if (snapshot != null) {
-            return toSeasonProtocolExportMatchData(snapshot);
+            return toSeasonProtocolExportMatchData(snapshot, getExistingDetailedMatch(matchId),
+                matchEventRepository.findByMatch_IdInAndEventTypeIn(List.of(matchId), PDF_EVENT_TYPES));
         }
 
         MatchDetailsData data = getMatchDetails(matchId);
@@ -143,6 +191,8 @@ public class MatchProtocolService {
 
         return toSeasonProtocolExportMatchData(data);
     }
+
+    public record GuestReferees(String chief, String first, String second) {}
 
     @Transactional
     @com.footballstats.backend.audit.AuditedAction(entity="PROTOCOL",idParam="matchId",action="PROTOCOL_UPDATED",actorParam="actorUserId")
@@ -163,6 +213,32 @@ public class MatchProtocolService {
         List<PlayerProtocolStatDraft> playerStatDrafts,
         Long actorUserId,
         boolean superAdmin
+    ) {
+        return upsertProtocol(matchId, status, homeScore, awayScore, homeTechnicalDefeat, awayTechnicalDefeat,
+            bestPlayerId, chiefRefereeId, assistantRefereeOneId, assistantRefereeTwoId, notes, startedAt,
+            finishedAt, playerStatDrafts, actorUserId, superAdmin, new GuestReferees(null, null, null));
+    }
+
+    @Transactional
+    @com.footballstats.backend.audit.AuditedAction(entity="PROTOCOL",idParam="matchId",action="PROTOCOL_UPDATED",actorParam="actorUserId")
+    public MatchDetailsData upsertProtocol(
+        Long matchId,
+        MatchProtocolStatus status,
+        Integer homeScore,
+        Integer awayScore,
+        Boolean homeTechnicalDefeat,
+        Boolean awayTechnicalDefeat,
+        Long bestPlayerId,
+        Long chiefRefereeId,
+        Long assistantRefereeOneId,
+        Long assistantRefereeTwoId,
+        String notes,
+        OffsetDateTime startedAt,
+        OffsetDateTime finishedAt,
+        List<PlayerProtocolStatDraft> playerStatDrafts,
+        Long actorUserId,
+        boolean superAdmin,
+        GuestReferees guests
     ) {
         TourMatch match = getExistingDetailedMatch(matchId);
         match.getTour().getSeason().requireEditable();
@@ -245,6 +321,14 @@ public class MatchProtocolService {
         protocol.setAwayTechnicalDefeat(awayTech);
         protocol.setBestPlayer(bestPlayer);
         RefereeAssignments refereeAssignments = resolveRefereeAssignments(match, chiefRefereeId, assistantRefereeOneId, assistantRefereeTwoId);
+        Set<String> occupied = new HashSet<>();
+        for (Referee assigned : new Referee[]{refereeAssignments.chiefReferee(),
+                refereeAssignments.assistantRefereeOne(), refereeAssignments.assistantRefereeTwo()}) {
+            if (assigned != null) occupied.add(refereeKey(assigned.getFullName()));
+        }
+        protocol.setChiefRefereeName(guestName(guests.chief(), chiefRefereeId, occupied));
+        protocol.setAssistantRefereeOneName(guestName(guests.first(), assistantRefereeOneId, occupied));
+        protocol.setAssistantRefereeTwoName(guestName(guests.second(), assistantRefereeTwoId, occupied));
         protocol.setChiefReferee(refereeAssignments.chiefReferee());
         protocol.setAssistantRefereeOne(refereeAssignments.assistantRefereeOne());
         protocol.setAssistantRefereeTwo(refereeAssignments.assistantRefereeTwo());
@@ -471,6 +555,24 @@ public class MatchProtocolService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Игрок протокола не найден."));
     }
 
+    private String refereeKey(String name) {
+        return name.strip().replaceAll("(?U)\\s+", " ").toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
+    }
+
+    private String guestName(String raw, Long registeredId, Set<String> occupied) {
+        if (raw == null) return null;
+        String name = raw.replaceAll("(?U)\\s+", " ").strip();
+        if (registeredId != null) throw new IllegalArgumentException("Выберите судью из списка или укажите ФИО вручную.");
+        if (name.isEmpty() || name.length() > 150 || name.codePoints().noneMatch(Character::isLetter)
+            || name.codePoints().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Укажите ФИО судьи длиной до 150 символов.");
+        }
+        if (!occupied.add(refereeKey(name))) {
+            throw new IllegalArgumentException("Один судья не может занимать две позиции в матче.");
+        }
+        return name;
+    }
+
     private Referee resolveSeasonReferee(TourMatch match, Long refereeId) {
         if (refereeId == null) {
             return null;
@@ -538,34 +640,6 @@ public class MatchProtocolService {
         return team;
     }
 
-    private void ensureSeasonProtocolExportSnapshots(Long seasonId) {
-        List<TourMatch> verifiedMatches = tourMatchRepository.findAllActiveDetailedBySeasonId(seasonId).stream()
-            .filter(match -> match.getProtocol() != null && match.getProtocol().getStatus() == MatchProtocolStatus.VERIFIED)
-            .toList();
-
-        if (verifiedMatches.isEmpty()) {
-            matchProtocolExportSnapshotRepository.deleteAllBySeasonId(seasonId);
-            return;
-        }
-
-        Set<Long> verifiedMatchIds = verifiedMatches.stream()
-            .map(TourMatch::getId)
-            .collect(java.util.stream.Collectors.toSet());
-        Set<Long> snapshotMatchIds = new HashSet<>(matchProtocolExportSnapshotRepository.findMatchIdsBySeasonId(seasonId));
-
-        for (Long snapshotMatchId : snapshotMatchIds) {
-            if (!verifiedMatchIds.contains(snapshotMatchId)) {
-                matchProtocolExportSnapshotRepository.deleteByMatchId(snapshotMatchId);
-            }
-        }
-
-        for (TourMatch verifiedMatch : verifiedMatches) {
-            if (!snapshotMatchIds.contains(verifiedMatch.getId())) {
-                upsertSeasonProtocolExportSnapshot(getMatchDetails(verifiedMatch.getId()));
-            }
-        }
-    }
-
     private Map<Long, SeasonDisciplineService.PlayerMatchDiscipline> suspendedForMatch(TourMatch match) {
         return isCupMatch(match)
             ? competitionDisciplineService.suspendedForMatch(match.getTour().getCompetition().getId(), match.getId())
@@ -625,19 +699,22 @@ public class MatchProtocolService {
             protocol.isAwayTechnicalDefeat(),
             note,
             List.of(
-                new SeasonProtocolExportRefereeData("Главный арбитр", protocol.getChiefReferee() == null ? null : protocol.getChiefReferee().getFullName()),
-                new SeasonProtocolExportRefereeData("Помощник 1", protocol.getAssistantRefereeOne() == null ? null : protocol.getAssistantRefereeOne().getFullName()),
-                new SeasonProtocolExportRefereeData("Помощник 2", protocol.getAssistantRefereeTwo() == null ? null : protocol.getAssistantRefereeTwo().getFullName())
+                new SeasonProtocolExportRefereeData("Главный арбитр", protocol.getChiefReferee() == null ? protocol.getChiefRefereeName() : protocol.getChiefReferee().getFullName()),
+                new SeasonProtocolExportRefereeData("Помощник 1", protocol.getAssistantRefereeOne() == null ? protocol.getAssistantRefereeOneName() : protocol.getAssistantRefereeOne().getFullName()),
+                new SeasonProtocolExportRefereeData("Помощник 2", protocol.getAssistantRefereeTwo() == null ? protocol.getAssistantRefereeTwoName() : protocol.getAssistantRefereeTwo().getFullName())
             ),
             List.of(
                 toSeasonProtocolExportTeamData(data.homeLineup(), statsByPlayerKey),
                 toSeasonProtocolExportTeamData(data.awayLineup(), statsByPlayerKey)
             ),
-            buildSeasonProtocolExportFileName(data.match())
+            buildSeasonProtocolExportFileName(data.match()),
+            pdfDetails(data.match(), data.events()), ProtocolSection.of(data.match())
         );
     }
 
-    private SeasonProtocolExportMatchData toSeasonProtocolExportMatchData(MatchProtocolExportSnapshot snapshot) {
+    private SeasonProtocolExportMatchData toSeasonProtocolExportMatchData(
+        MatchProtocolExportSnapshot snapshot, TourMatch match, List<MatchEvent> events
+    ) {
         Map<Long, Boolean> starterByPlayerId = matchLineupPlayerRepository.findAllDetailedByMatchId(snapshot.getMatchId()).stream()
             .collect(java.util.stream.Collectors.toMap(
                 lineupPlayer -> lineupPlayer.getPlayer().getId(),
@@ -680,9 +757,26 @@ public class MatchProtocolService {
                 snapshot.getKickoffAt(),
                 firstNonBlank(snapshot.getHomeTeamShortName(), snapshot.getHomeTeamName()),
                 firstNonBlank(snapshot.getAwayTeamShortName(), snapshot.getAwayTeamName())
-            )
+            ),
+            pdfDetails(match, events), ProtocolSection.of(match)
         );
     }
+
+    // Keep stored snapshots intact. Older ones only contain aggregate goals and cards.
+    private static final List<MatchEventType> PDF_EVENT_TYPES = List.of(
+        MatchEventType.PENALTY_GOAL, MatchEventType.MISSED_PENALTY, MatchEventType.OWN_GOAL);
+
+    private PdfDetails pdfDetails(TourMatch match, List<MatchEvent> events) {
+        var counts = events.stream()
+            .filter(e -> PDF_EVENT_TYPES.contains(e.getEventType()) && e.getPlayer() != null && e.getTeam() != null)
+            .collect(java.util.stream.Collectors.groupingBy(e -> new PdfEvent(
+                e.getTeam().getId().equals(match.getHomeTeam().getId()), e.getPlayer().getId(), e.getEventType()
+            ), java.util.stream.Collectors.counting()));
+        return new PdfDetails(match.getHomeTeam().getLogoDataUrl(), match.getAwayTeam().getLogoDataUrl(), counts);
+    }
+
+    public record PdfEvent(boolean home, Long playerId, MatchEventType type) {}
+    public record PdfDetails(String homeLogo, String awayLogo, Map<PdfEvent, Long> counts) {}
 
     private void syncSeasonProtocolExportSnapshot(MatchDetailsData data) {
         if (data.protocol().getStatus() == MatchProtocolStatus.VERIFIED) {
@@ -1132,7 +1226,9 @@ public class MatchProtocolService {
         String note,
         List<SeasonProtocolExportRefereeData> referees,
         List<SeasonProtocolExportTeamData> teams,
-        String fileName
+        String fileName,
+        PdfDetails pdf,
+        ProtocolSection section
     ) {}
 
     public record SeasonProtocolExportRefereeData(

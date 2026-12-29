@@ -2,6 +2,7 @@
 """Сборка и проверка актуальности PDF из единственного Markdown-источника."""
 import argparse
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -10,6 +11,30 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'docs/Руководство-по-продукту.md'
 OUTPUT = ROOT / 'docs/Руководство-по-продукту.pdf'
+
+
+HELP = ROOT / 'web/src/data/guideHelp.json'
+
+
+def help_content(source):
+    """Only explicitly marked public sections are exported to the browser."""
+    roles = {}
+    questions = []
+    for key, title, body in re.findall(
+            r'^<!-- guide:([a-z-]+) -->\n## (.+?)\n\n((?:\d+\. [^\n]+\n)+)', source, re.M):
+        steps = [line.split('. ', 1)[1] for line in body.splitlines()]
+        roles[key] = dict(title=title, steps=steps)
+    for key, audience, title, answer in re.findall(
+            r'^<!-- faq:([a-z-]+) ([a-z -]+) -->\n### (.+?)\n\n([^\n]+)', source, re.M):
+        readers = audience.split()
+        if not set(readers) <= roles.keys() or any(q['id'] == key for q in questions):
+            raise ValueError(f'Проверьте пометку faq:{key}')
+        questions.append(dict(id=key, roles=readers, title=title, answer=answer))
+    if (set(roles) != {'fan', 'team', 'referee', 'organizer'}
+            or source.count('<!-- guide:') != len(roles)
+            or not questions or source.count('<!-- faq:') != len(questions)):
+        raise ValueError('Проверьте разметку памяток и вопросов в руководстве.')
+    return json.dumps(dict(roles=roles, questions=questions), ensure_ascii=False, indent=2) + '\n'
 
 
 def font_paths():
@@ -31,7 +56,7 @@ def build(source, digest):
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, PageBreak, LongTable, TableStyle, KeepTogether
+    from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, PageBreak, Image, LongTable, TableStyle, KeepTogether
     from reportlab.platypus.tableofcontents import TableOfContents
 
     version = re.search(r'^Версия документа: (.+)$', source, re.M).group(1)
@@ -41,7 +66,7 @@ def build(source, digest):
     pdfmetrics.registerFont(TTFont('GuideBold', bold))
     pdfmetrics.registerFontFamily('Guide', normal='Guide', bold='GuideBold', italic='Guide', boldItalic='GuideBold')
     ink = colors.HexColor('#19243A')
-    green = colors.HexColor('#12745A')
+    green = colors.HexColor('#263D75')
     muted = colors.HexColor('#637082')
     width, height = A4
     styles = {
@@ -96,15 +121,25 @@ def build(source, digest):
     story.append(PageBreak())
     story.append(Paragraph('Оглавление', styles['h2']))
     toc = TableOfContents()
-    toc.levelStyles = [ParagraphStyle('toc', fontName='Guide', fontSize=10.5, leading=16, textColor=ink, spaceBefore=8, rightIndent=24, alignment=TA_LEFT)]
+    toc.levelStyles = [ParagraphStyle('toc', fontName='Guide', fontSize=10.5, leading=15, textColor=ink, spaceBefore=4, rightIndent=24, alignment=TA_LEFT)]
     story.extend([toc, PageBreak()])
     i = first_chapter
     chapter = 0
     while i < len(lines):
         line = lines[i].strip()
-        if line.startswith('## '):
+        if line.startswith(('<!-- guide:', '<!-- faq:')):
+            i += 1
+            continue
+        if line.startswith('!['):
+            caption, path = re.fullmatch(r'!\[(.+)\]\((.+)\)', line).groups()
+            image = Image(str(SOURCE.parent / path))
+            scale = min(460 / image.imageWidth, 320 / image.imageHeight)
+            image.drawWidth, image.drawHeight = image.imageWidth * scale, image.imageHeight * scale
+            story.append(KeepTogether([Spacer(1, 10), image, Spacer(1, 7),
+                                       Paragraph(inline(caption + '. Учебный пример.'), styles['cell'])]))
+        elif line.startswith('## '):
             if chapter:
-                story.append(Spacer(1, 24))
+                story.append(PageBreak() if chapter <= 6 else Spacer(1, 24))
             story.append(Paragraph(inline(line[3:]), styles['h1']))
             chapter += 1
         elif line.startswith('### '):
@@ -156,16 +191,27 @@ def build(source, digest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true', help='Проверить, что PDF соответствует исходнику')
+    parser.add_argument('--check-help', action='store_true', help='Сверить справку сайта без сборки PDF')
     args = parser.parse_args()
     source = SOURCE.read_text(encoding='utf-8')
-    digest = hashlib.sha256(source.encode('utf-8')).hexdigest()
-    if args.check:
+    content = help_content(source)
+    fingerprint = hashlib.sha256(source.encode('utf-8'))
+    for image in re.findall(r'^!\[.+\]\((.+)\)', source, re.M):
+        fingerprint.update((SOURCE.parent / image).read_bytes())
+    digest = fingerprint.hexdigest()
+    if args.check or args.check_help:
+        if not HELP.is_file() or HELP.read_text(encoding='utf-8') != content:
+            raise SystemExit('Справка устарела. Выполните make product-guide.')
+        if not args.check:
+            print('Справка соответствует руководству.')
+            return
         from pypdf import PdfReader
         if not OUTPUT.is_file() or PdfReader(OUTPUT).metadata.subject != 'source-sha256:' + digest:
             raise SystemExit('PDF отсутствует или устарел. Пересоберите руководство командой make product-guide.')
         print('PDF соответствует исходнику:', OUTPUT)
     else:
         build(source, digest)
+        HELP.write_text(content, encoding="utf-8")
 
 
 if __name__ == '__main__':

@@ -3,7 +3,9 @@ import { allEndpoints, endpointGroups, findEndpointByKey } from './apiExplorerCa
 
 describe('apiExplorerCatalog', () => {
   it('covers every backend controller mapping', () => {
-    expect(allEndpoints).toHaveLength(102)
+    expect(allEndpoints).toHaveLength(103)
+    expect(findEndpointByKey('season-protocols-summary').path).toBe('/api/seasons/{seasonId}/protocols/summary')
+    expect(findEndpointByKey('season-protocols-export').queryParams).toContainEqual(expect.objectContaining({ name: 'section' }))
     expect(findEndpointByKey('playoff-penalties').path).toBe('/api/seasons/{seasonId}/playoff/ties/{tieId}/winner')
   })
 

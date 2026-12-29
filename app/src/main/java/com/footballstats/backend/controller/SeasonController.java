@@ -243,13 +243,22 @@ public class SeasonController {
         return ResponseEntity.ok(seasonQueryService.listTransfers(seasonId, pagenum, pagesize).map(this::toSeasonTransferResponse));
     }
 
+    @GetMapping("/api/seasons/{seasonId}/protocols/summary")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','REFEREE')")
+    public List<MatchProtocolService.ProtocolSummary> protocolSummary(@PathVariable Long seasonId) {
+        seasonService.getSeason(seasonId);
+        return matchProtocolService.protocolSummary(seasonId);
+    }
+
     @GetMapping("/api/seasons/{seasonId}/protocols/export")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','REFEREE')")
-    public ResponseEntity<byte[]> getSeasonProtocolsExport(@PathVariable Long seasonId) {
+    public ResponseEntity<byte[]> getSeasonProtocolsExport(
+        @PathVariable Long seasonId, @RequestParam(required = false) String section
+    ) {
         Season season = seasonService.getSeason(seasonId);
         SeasonProtocolArchiveService.ArchivePayload archive = seasonProtocolArchiveService.buildSeasonProtocolsArchive(
             season.getName(),
-            matchProtocolService.getSeasonProtocolExportMatches(seasonId)
+            matchProtocolService.getSeasonProtocolExportMatches(seasonId, section), section != null
         );
 
         return ResponseEntity.ok()

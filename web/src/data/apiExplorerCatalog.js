@@ -303,11 +303,22 @@ export const endpointGroups = [
         ],
       },
       {
+        key: 'season-protocols-summary',
+        title: 'Готовность протоколов сезона',
+        method: 'GET',
+        path: '/api/seasons/{seasonId}/protocols/summary',
+        description: 'Число подтверждённых протоколов, ключи разделов и матчи без подтверждения. Отменённые матчи исключены.',
+        access: 'SUPER_ADMIN / REFEREE',
+        auth: true,
+        pathParams: [{ name: 'seasonId', placeholder: 'например 1' }],
+      },
+      {
         key: 'season-protocols-export',
         title: 'Скачать архив протоколов сезона',
         method: 'GET',
         path: '/api/seasons/{seasonId}/protocols/export',
-        description: 'Возвращает готовый ZIP-архив со всеми PDF протоколов подтвержденных матчей сезона. Архив собирается на backend.',
+        description: 'ZIP с подтверждёнными PDF. Оставьте section пустым для всего сезона или укажите ключ раздела из сводки.',
+        queryParams: [{ name: 'section', placeholder: 'regular, playoff или cup-7' }],
         access: 'SUPER_ADMIN / REFEREE',
         auth: true,
         pathParams: [

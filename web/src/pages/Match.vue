@@ -302,6 +302,7 @@
           <div>
             <h3 class="section-title">Протокол матча</h3>
             <p class="muted-text">Для обычного результата нужны обе заявки. При неявке укажите проигравшую команду и причину.</p>
+            <RouterLink to="/help?role=referee" target="_blank" rel="noopener" class="help-context">Как заполнить протокол?</RouterLink>
           </div>
           <span class="muted-text">{{ protocolSaving ? 'Сохранение...' : protocolEditorRoleLabel }}</span>
         </div>
@@ -311,29 +312,25 @@
 
         <p class="muted-text" v-if="!hasSubmittedLineups && canBypassLineupsForProtocol">Суперадминистратор может сохранить счёт без составов и статистики игроков.</p>
         <div class="protocol-referee-grid">
-          <label class="protocol-referee-field">
-            <span class="protocol-referee-label">Главный арбитр</span>
-            <select v-model="protocolDraft.chiefRefereeId" :disabled="protocolSaving">
+          <div v-for="{ key, label } in refereeSlots" :key="key" class="protocol-referee-field">
+            <label class="protocol-referee-label" :for="key">{{ label }}</label>
+            <div v-if="protocolDraft[key + 'Id'] === 'guest'" class="guest-referee">
+              <input :id="key" v-model="protocolDraft[key + 'Name']" :aria-label="label + ' — ФИО'"
+                :title="guestHint" :aria-description="guestHint" :disabled="protocolSaving"
+                maxlength="150" autocomplete="off" placeholder="Фамилия Имя Отчество">
+              <button type="button" :disabled="protocolSaving" :aria-label="label + ' — вернуться к списку'"
+                title="Очистить ФИО и вернуться к списку" @click="changeReferee(key, '')">
+                <UiIcon name="close" :size="16" />
+              </button>
+            </div>
+            <select v-else :id="key" :value="protocolDraft[key + 'Id']" :disabled="protocolSaving"
+              @change="changeReferee(key, $event.target.value)">
               <option value="">— не выбран —</option>
-              <option v-for="referee in availableRefereeOptions" :key="`chief-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
+              <option v-for="referee in availableRefereeOptions" :key="referee.value" :value="referee.value">{{ referee.label }}</option>
+              <option value="guest">Указать другого судью</option>
             </select>
-          </label>
-          <label class="protocol-referee-field">
-            <span class="protocol-referee-label">Помощник 1</span>
-            <select v-model="protocolDraft.assistantRefereeOneId" :disabled="protocolSaving">
-              <option value="">— не выбран —</option>
-              <option v-for="referee in availableRefereeOptions" :key="`assistant-one-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
-            </select>
-          </label>
-          <label class="protocol-referee-field">
-            <span class="protocol-referee-label">Помощник 2</span>
-            <select v-model="protocolDraft.assistantRefereeTwoId" :disabled="protocolSaving">
-              <option value="">— не выбран —</option>
-              <option v-for="referee in availableRefereeOptions" :key="`assistant-two-${referee.value}`" :value="referee.value">{{ referee.label }}</option>
-            </select>
-          </label>
+          </div>
         </div>
-        <p class="muted-text protocol-referee-empty" v-if="!availableRefereeOptions.length">Для сезона этого матча пока не привязано ни одного судьи.</p>
 
         <div class="protocol-layout-top">
           <article class="protocol-side-card protocol-side-card-left">
@@ -421,6 +418,7 @@
           <div class="toolbar auth-modal-head">
             <div>
               <h3 class="section-title">Состав на матч</h3>
+              <RouterLink to="/help?role=team" target="_blank" rel="noopener" class="help-context">Как подать состав?</RouterLink>
               <p class="muted-text">{{ activeLineupForModal.teamName }} · {{ match.seasonName }}</p>
             </div>
             <button class="btn-ghost" type="button" @click="closeAddPlayerModal">Закрыть</button>
@@ -557,12 +555,21 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import MatchDraftBanner from '../components/MatchDraftBanner.vue'
 import UiIcon from '../components/UiIcon.vue'
 import VkShareMenu from '../components/VkShareMenu.vue'
 import SearchableSelect from '../components/SearchableSelect.vue'
-import { useMatchPage } from '../composables/useMatchPage.js'
+import { useMatchPage, refereeSlots } from '../composables/useMatchPage.js'
+
+const guestHint = 'ФИО будет видно на странице матча и в PDF. Судья не добавится в список сезона.'
+
+async function changeReferee(key, id) {
+  protocolDraft.value[key + 'Id'] = id
+  protocolDraft.value[key + 'Name'] = ''
+  await nextTick()
+  document.getElementById(key)?.focus()
+}
 
 const scoringFields = [
   { key: 'goals', label: 'Голы без пенальти', short: 'Г' },

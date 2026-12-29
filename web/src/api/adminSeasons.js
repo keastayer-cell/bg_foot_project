@@ -34,8 +34,12 @@ export function createAdminSeasonsApi(request, rawRequest) {
     getTeams(seasonId) {
       return request(`/api/seasons/${encodeURIComponent(seasonId)}/teams`, { method: 'GET' })
     },
-    exportProtocols(seasonId) {
-      return rawRequest(`/api/seasons/${encodeURIComponent(seasonId)}/protocols/export`, {
+    protocolSummary(seasonId) {
+      return request(`/api/seasons/${encodeURIComponent(seasonId)}/protocols/summary`, { method: 'GET' })
+    },
+    exportProtocols(seasonId, section) {
+      const filter = section ? '?section=' + encodeURIComponent(section) : ''
+      return rawRequest(`/api/seasons/${encodeURIComponent(seasonId)}/protocols/export${filter}`, {
         method: 'GET',
       })
     },

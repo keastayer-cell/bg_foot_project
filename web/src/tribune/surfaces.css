@@ -93,3 +93,16 @@
   .variant-4 .section-wrap :is(.catalog-description,.catalog-results-meta) { font-size: .8rem; }
   .variant-4 .app-shell :is(.section-wrap,.auth-modal) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) { font-size: 1rem; }
 }
+
+.variant-4 .help-context {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--brand);
+  font: 600 .875rem/1.35 var(--body-font);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 1000px) {
+  .variant-4 .help-context { min-height: 44px; }
+}
